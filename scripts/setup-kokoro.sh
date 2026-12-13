@@ -3,7 +3,7 @@
 #
 #   scripts/setup-kokoro.sh
 #
-# Downloads about 250 MB into ~/Library/Application Support/PromptBack/kokoro:
+# Downloads about 250 MB (about 350 MB on disk) into ~/Library/Application Support/PromptBack/kokoro:
 #   - a Python environment with kokoro-onnx and onnxruntime (from PyPI)
 #   - the Kokoro v1.0 model (fp16 ONNX, 163.5 MB) and voices (28.2 MB), from the
 #     kokoro-onnx GitHub release, checked against known SHA-256 hashes

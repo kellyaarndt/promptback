@@ -87,7 +87,7 @@ PromptBack speaks with Kokoro, an open voice model (Apache 2.0) that sounds natu
 scripts/setup-kokoro.sh
 ```
 
-This needs Python 3.10 to 3.12 (`brew install python@3.12`) and an Apple Silicon Mac. It downloads about 250 MB (a Python environment, the model and its voices, checked against known hashes) into `~/Library/Application Support/PromptBack/kokoro`. Restart PromptBack, then pick a voice in Settings. Emma (British) is the default. Delete that folder to remove Kokoro.
+This needs Python 3.10 to 3.12 (`brew install python@3.12`) and an Apple Silicon Mac. It downloads about 250 MB (a Python environment, the model and its voices, checked against known hashes) and uses about 350 MB of disk in `~/Library/Application Support/PromptBack/kokoro`. While PromptBack runs, the Kokoro helper uses about 240 MB of memory when idle and up to about 720 MB while generating speech (measured on an M1 Pro). Restart PromptBack, then pick a voice in Settings. Emma (British) is the default. Delete that folder to remove Kokoro.
 
 If Kokoro isn't set up or stops working, PromptBack falls back to a basic built-in Mac voice so replies still play, and the panel says so. See [docs/voices.md](docs/voices.md).
 
