@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.openSettings = { [weak self] in self?.showSettings() }
         controller.start()
+        _ = LoginItem.shared // registers as a login item the first time
 
         // Opened by hand (Finder, Spotlight, Dock): show the panel so it's clear PromptBack is
         // running. Started as a login item: stay quietly in the menu bar.
@@ -45,9 +46,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateIcon(playing: false, queued: 0)
     }
 
+    /// The PromptBack logo as a template image, so macOS tints it for light and dark menu bars.
+    private lazy var menuBarIcon: NSImage? = {
+        let image = Bundle.main.image(forResource: "MenuBarIconTemplate")
+        image?.isTemplate = true
+        image?.size = NSSize(width: 18, height: 18)
+        return image
+    }()
+
     private func updateIcon(playing: Bool, queued: Int) {
-        let name = playing ? "speaker.wave.2.fill" : "speaker.wave.2"
-        statusItem.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "PromptBack")
+        statusItem.button?.image = menuBarIcon
+            ?? NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: "PromptBack")
         statusItem.button?.title = queued > 0 ? " \(queued)" : ""
         statusItem.button?.imagePosition = .imageLeading
         let state = playing ? "Playing a reply" : "Show PromptBack"

@@ -107,6 +107,7 @@ struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var shortcuts: ShortcutStore = .shared
     @StateObject private var recorder = ShortcutRecorder()
+    @ObservedObject private var loginItem = LoginItem.shared
 
     var body: some View {
         ScrollView {
@@ -168,6 +169,14 @@ struct SettingsView: View {
 
                 section("Sessions", subtitle: "When PromptBack dings and what Play does.") {
                     card {
+                        Toggle("Open PromptBack when I log in", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) }))
+                        if loginItem.needsApproval {
+                            HStack {
+                                Text("macOS needs your OK in Login Items.").font(.callout).foregroundStyle(.orange)
+                                Button("Open Login Items") { loginItem.openLoginItemsSettings() }
+                            }
+                        }
+                        if let err = loginItem.error { Text(err).font(.callout).foregroundStyle(.red) }
                         Toggle("Mark every new session to ding", isOn: $settings.watchAllNew)
                         Toggle("Play a ding sound", isOn: $settings.playDing)
                         Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)

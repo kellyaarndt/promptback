@@ -33,7 +33,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
-| Show or hide the panel | Click the speaker icon in the menu bar |
+| Show or hide the panel | Click the PromptBack logo in the menu bar, or open PromptBack from Applications |
 
 When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.
 
@@ -53,7 +53,7 @@ git clone https://github.com/kellyaarndt/promptback.git
 cd promptback && scripts/build-app.sh --install
 ```
 
-This builds `PromptBack.app`, copies it to `/Applications` (or `~/Applications` if you can't write there) and opens it. Look for the speaker icon in your menu bar.
+This builds `PromptBack.app`, copies it to `/Applications` (or `~/Applications` if you can't write there) and opens it. PromptBack adds itself to your login items the first time it runs; turn that off in Settings > Sessions. Its logo appears in the menu bar. Look for the speaker icon in your menu bar.
 
 ### Grant Accessibility permission
 
