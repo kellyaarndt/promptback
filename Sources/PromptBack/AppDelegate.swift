@@ -35,6 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // quietly in the menu bar.
         if !openedAtLogin { showHub(.home) }
 
+        // The Dock icon (shown while the hub is open) carries the number of new replies.
+        controller.store.$sessions
+            .receive(on: RunLoop.main)
+            .sink { sessions in
+                let n = sessions.filter { !$0.heard && $0.lastReply != nil }.count
+                NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
+            }
+            .store(in: &cancellables)
+
         // Menu-bar icon reflects playback and the queue.
         controller.player.$state.combineLatest(controller.player.$queue)
             .receive(on: RunLoop.main)

@@ -87,15 +87,20 @@ struct HubView: View {
     }
 
     private func navItem(_ p: HubPage) -> some View {
-        sidebarButton(p.title, symbol: p.symbol, selected: nav.page == p) { nav.page = p }
+        sidebarButton(p.title, symbol: p.symbol, selected: nav.page == p,
+                      badge: p == .sessions ? unheardCount : 0) { nav.page = p }
     }
 
-    private func sidebarButton(_ title: String, symbol: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
+    private var unheardCount: Int { store.sessions.filter { !$0.heard && $0.lastReply != nil }.count }
+
+    private func sidebarButton(_ title: String, symbol: String, selected: Bool = false, badge: Int = 0,
+                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Design.Space.medium) {
                 Image(systemName: symbol).font(.system(size: 15)).frame(width: 22)
                 Text(title).font(.system(size: 15))
                 Spacer()
+                if badge > 0 { CountBadge(count: badge) }
             }
             .padding(.horizontal, Design.Space.medium)
             .padding(.vertical, 9)
@@ -293,7 +298,9 @@ struct SessionsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Design.Space.large) {
-            PillTabs(options: ["Unheard", "All"], selection: Binding(get: { showAll ? 1 : 0 }, set: { showAll = $0 == 1 }))
+            PillTabs(options: ["Unheard", "All"],
+                     counts: [store.sessions.filter { !$0.heard && $0.lastReply != nil }.count],
+                     selection: Binding(get: { showAll ? 1 : 0 }, set: { showAll = $0 == 1 }))
             if filtered.isEmpty {
                 Text(showAll ? "No sessions yet. Install the Claude Code hook, then send a prompt."
                              : "Nothing waiting. Finished replies you haven't heard show up here.")
@@ -357,32 +364,45 @@ struct HistoryRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Design.Space.large) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Self.time.string(from: session.updatedAt)).foregroundStyle(Design.muted)
-                if let badge { Text(badge.0).font(Design.detail.weight(.medium)).foregroundStyle(badge.1) }
+            HStack(alignment: .firstTextBaseline, spacing: Design.Space.small) {
+                NewReplyDot().opacity(isNew ? 1 : 0).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(Self.time.string(from: session.updatedAt)).foregroundStyle(isNew ? Design.text : Design.muted)
+                    if let badge, !isNew { Text(badge.0).font(Design.detail.weight(.medium)).foregroundStyle(badge.1) }
+                }
             }
-            .frame(width: 84, alignment: .leading)
+            .frame(width: 96, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(session.title).font(Design.body.weight(.semibold)).lineLimit(1)
+                HStack(spacing: Design.Space.small) {
+                    Text(session.title).font(Design.body.weight(isNew ? .bold : .semibold)).lineLimit(1)
+                    if isNew { NewReplyPill() }
+                }
                 Text(preview).font(.system(size: 14)).lineLimit(3).foregroundStyle(session.lastReply == nil ? Design.muted : Design.text)
                 Text(session.host.label).font(Design.detail).foregroundStyle(Design.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: 2) {
-                PromptBackIconButton(symbol: "play.fill", title: "Play", size: 30, action: onPlay)
-                    .disabled(session.lastReply == nil)
-                PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 30, action: onOpen)
-                PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
-                                     title: session.watched ? "Unmark session" : "Mark session to ding", size: 30, action: onWatch)
-                PromptBackIconButton(symbol: "archivebox", title: "Archive", size: 30, action: onArchive)
+        }
+        // Actions float over the row's right edge on hover, so titles get the full width.
+        .overlay(alignment: .topTrailing) {
+            if hovered || isCurrent {
+                HStack(spacing: 2) {
+                    PromptBackIconButton(symbol: "play.fill", title: "Play", size: 30, action: onPlay)
+                        .disabled(session.lastReply == nil)
+                    PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 30, action: onOpen)
+                    PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
+                                         title: session.watched ? "Unmark session" : "Mark session to ding", size: 30, action: onWatch)
+                    PromptBackIconButton(symbol: "archivebox", title: "Archive", size: 30, action: onArchive)
+                }
+                .padding(3)
+                .background(Design.surface, in: RoundedRectangle(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Design.border).allowsHitTesting(false) }
+                .offset(y: -4)
             }
-            .opacity(hovered || isCurrent ? 1 : 0)
         }
         .padding(.horizontal, Design.Space.large)
         .padding(.vertical, Design.Space.large)
-        .background(hovered || isCurrent ? Design.canvas : .clear)
+        .background(hovered || isCurrent ? Design.canvas : isNew ? Design.newReply.opacity(0.06) : .clear)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .contextMenu {
@@ -401,6 +421,8 @@ struct HistoryRow: View {
         return text.count > 320 ? String(text.prefix(317)) + "..." : text
     }
 
+    private var isNew: Bool { !session.heard && session.lastReply != nil }
+
     private var badge: (String, Color)? {
         switch session.status {
         case .running: return ("Working", Design.attention)
@@ -414,13 +436,17 @@ struct HistoryRow: View {
 /// Two or more pill tabs on a gray track, like Wispr Flow's Upcoming / Past.
 struct PillTabs: View {
     let options: [String]
+    var counts: [Int] = []
     @Binding var selection: Int
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(options.enumerated()), id: \.offset) { i, title in
                 Button { selection = i } label: {
-                    Text(title)
+                    HStack(spacing: 6) {
+                        Text(title)
+                        if i < counts.count, counts[i] > 0 { CountBadge(count: counts[i]) }
+                    }
                         .padding(.horizontal, 16).padding(.vertical, 7)
                         .background(selection == i ? Design.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
                         .shadow(color: .black.opacity(selection == i ? 0.06 : 0), radius: 1, y: 1)

@@ -23,6 +23,8 @@ enum PromptBackDesign {
     static let accentSoft = color(0xEFE2CE, 0x37372F)
     static let heroFill = Color(nsColor: charcoal)
     static let heroInk = Color(nsColor: cream)
+    /// The one bright color: marks a session with a reply you haven't heard.
+    static let newReply = color(0xE0561B, 0xFF8A4C)
     static let success = color(0x345A48, 0xAED0B8)
     static let attention = color(0x804813, 0xF5BD84)
     static let danger = color(0x9A352F, 0xFFA79C)
@@ -177,5 +179,39 @@ struct PromptBackBrandMark: View {
         }
         .frame(width: 39, height: 39)
         .accessibilityHidden(true)
+    }
+}
+
+/// The unread dot for a session with a new reply.
+struct NewReplyDot: View {
+    var size: CGFloat = 9
+    var body: some View {
+        Circle().fill(PromptBackDesign.newReply).frame(width: size, height: size)
+            .accessibilityLabel("New reply")
+    }
+}
+
+/// "New reply" label: charcoal with cream text in light mode, the reverse in dark.
+struct NewReplyPill: View {
+    var body: some View {
+        Text("New reply")
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .foregroundStyle(PromptBackDesign.onAction)
+            .background(PromptBackDesign.action, in: Capsule())
+            .fixedSize()
+    }
+}
+
+/// A small count, like an unread badge.
+struct CountBadge: View {
+    let count: Int
+    var body: some View {
+        Text("\(count)")
+            .font(.system(size: 11, weight: .bold)).monospacedDigit()
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .foregroundStyle(.white)
+            .background(PromptBackDesign.newReply, in: Capsule())
+            .accessibilityLabel("\(count) new")
     }
 }

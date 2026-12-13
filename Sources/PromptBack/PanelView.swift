@@ -256,15 +256,22 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: Design.Space.xSmall) {
-            Image(systemName: status.symbol)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(status.color)
-                .frame(width: 20)
-                .accessibilityHidden(true)
+            ZStack {
+                if isNew { NewReplyDot(size: 10) } else {
+                    Image(systemName: status.symbol)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(status.color)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.title)
-                    .lineLimit(1)
-                    .font(Design.body.weight(!session.heard && session.lastReply != nil ? .semibold : .regular))
+                HStack(spacing: Design.Space.xSmall) {
+                    Text(session.title)
+                        .lineLimit(1)
+                        .font(Design.body.weight(isNew ? .bold : .regular))
+                    if isNew { NewReplyPill() }
+                }
                 Text(detail)
                     .font(Design.detail)
                     .foregroundStyle(Design.muted)
@@ -283,14 +290,21 @@ struct SessionRow: View {
         }
         .padding(Design.Space.small)
         .modifier(PromptBackCard(fill: isCurrent ? Design.inset : Design.surface))
+        .overlay {
+            if isNew {
+                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.newReply.opacity(0.55), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
         .contextMenu { Button("Archive", action: onRemove) }
     }
+
+    private var isNew: Bool { !session.heard && session.lastReply != nil }
 
     private var detail: String {
         var parts = [session.host.label, status.label]
         if isCurrent { parts.append("In reader") }
         if isQueued { parts.append("Queued") }
-        if session.lastReply != nil && !session.heard { parts.append("Unheard") }
         return parts.joined(separator: " · ")
     }
 
