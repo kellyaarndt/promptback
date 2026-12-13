@@ -1,6 +1,7 @@
 import SwiftUI
-import AVFoundation
 import PromptBackCore
+
+private typealias Design = PromptBackDesign
 
 struct PanelView: View {
     @ObservedObject var controller: AppController
@@ -8,203 +9,238 @@ struct PanelView: View {
     @ObservedObject var store: SessionStore
     @ObservedObject var settings: Settings
     @ObservedObject var models: KokoroModelStore = .shared
-    @State private var showSettings = false
+    @ObservedObject var shortcuts: ShortcutStore = .shared
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Design.Space.medium) {
             header
-            Divider()
             reader
             controls
-            modelBanner
-            Divider()
-            sessionList
-            if showSettings { Divider(); settingsView }
-            warnings
+            sessionsAndNotices
         }
-        .frame(width: 420)
-        .frame(minHeight: 480)
+        .padding(.horizontal, Design.Space.large)
+        .padding(.top, Design.Space.xxLarge)
+        .padding(.bottom, Design.Space.large)
+        .frame(minWidth: Design.panelWidth, minHeight: Design.panelMinHeight)
+        .background(Design.canvas)
+        .foregroundStyle(Design.text)
+        .tint(Design.action)
+        .font(Design.body)
     }
-
-    // MARK: header and reader
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.current?.title ?? "PromptBack").font(.headline).lineLimit(1)
-                Text(subtitle).font(.caption).foregroundColor(.secondary).lineLimit(1)
-            }
+        HStack(spacing: Design.Space.small) {
+            PromptBackBrandMark()
+            Text("PromptBack").font(Design.display)
             Spacer()
-            Button { showSettings.toggle() } label: { Image(systemName: "gearshape") }
-                .buttonStyle(.borderless).help("Settings")
+            if !player.queue.isEmpty {
+                Label("\(player.queue.count) queued", systemImage: "list.bullet")
+                    .font(Design.detail.weight(.semibold))
+                    .foregroundStyle(Design.muted)
+            }
+            PromptBackIconButton(symbol: "gearshape", title: "Settings", kind: .secondary, size: 32) {
+                controller.openSettings?()
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-    }
-
-    private var subtitle: String {
-        guard let r = player.current else { return "Tap right Option to play. Mark sessions with the bell." }
-        var pos = r.sentences.isEmpty ? "" : "  ·  sentence \(player.sentenceIndex + 1) of \(r.sentences.count)"
-        if let sec = player.sectionPosition { pos = "  ·  section \(sec.index) of \(sec.count)" + pos }
-        let q = player.queue.isEmpty ? "" : "  ·  \(player.queue.count) queued"
-        return r.sourceLabel + pos + q
     }
 
     @ViewBuilder private var reader: some View {
-        if let r = player.current {
-            ReaderTextView(text: r.text, sentences: r.sentences, sentenceIndex: player.sentenceIndex,
-                           wordRange: player.wordRange, onJump: { player.jump(to: $0) })
-                .frame(minHeight: 160, maxHeight: .infinity)
-        } else {
-            VStack(spacing: 8) {
-                Image(systemName: "waveform").font(.system(size: 28)).foregroundColor(.secondary)
-                Text("Nothing playing").foregroundColor(.secondary)
-                Text("Finished replies from sessions you mark show up below.")
-                    .font(.caption).foregroundColor(.secondary)
+        if let reply = player.current {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: Design.Space.xSmall) {
+                    HStack(spacing: Design.Space.small) {
+                        Image(systemName: playback.symbol)
+                            .foregroundStyle(Design.muted)
+                            .accessibilityHidden(true)
+                        Text(playback.label).font(Design.detail.weight(.semibold)).foregroundStyle(Design.muted)
+                        Spacer(minLength: Design.Space.xSmall)
+                        if !reply.sentences.isEmpty {
+                            Text("Sentence \(player.sentenceIndex + 1) of \(reply.sentences.count)")
+                                .font(Design.detail.monospacedDigit())
+                                .foregroundStyle(Design.muted)
+                        }
+                    }
+                    Text(reply.title).font(Design.section).lineLimit(2)
+                    Text(readerContext(reply)).font(Design.detail).foregroundStyle(Design.muted)
+                }
+                .padding(Design.Space.medium)
+                Rectangle().fill(Design.border).frame(height: 1)
+                ReaderTextView(text: reply.text, sentences: reply.sentences, sentenceIndex: player.sentenceIndex,
+                               wordRange: player.wordRange, onJump: { player.jump(to: $0) })
+                    .accessibilityLabel("Reply text")
             }
-            .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
+            .frame(minHeight: 145, maxHeight: .infinity)
+            .background(Design.surface, in: RoundedRectangle(cornerRadius: Design.Radius.card))
+            .clipShape(RoundedRectangle(cornerRadius: Design.Radius.card))
+            .modifier(PromptBackCard(fill: Design.surface))
+        } else {
+            VStack(spacing: Design.Space.small) {
+                Image(systemName: "text.line.first.and.arrowtriangle.forward")
+                    .font(.system(size: 20, weight: .medium))
+                    .frame(width: 42, height: 42)
+                    .background(Design.inset, in: RoundedRectangle(cornerRadius: Design.Radius.control))
+                    .accessibilityHidden(true)
+                Text("Nothing playing").font(.system(size: 21, weight: .semibold, design: .serif))
+                Text(emptyReaderHint)
+                    .font(Design.body)
+                    .foregroundStyle(Design.muted)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(Design.Space.large)
+            .frame(maxWidth: .infinity, minHeight: 145, maxHeight: .infinity)
+            .modifier(PromptBackCard(fill: Design.surface))
         }
+    }
+
+    private var playback: (label: String, symbol: String) {
+        switch player.state {
+        case .playing: return ("Playing", "waveform")
+        case .paused: return ("Paused", "pause.fill")
+        case .idle: return ("Last reply", "text.alignleft")
+        }
+    }
+
+    private var emptyReaderHint: String {
+        if let shortcut = shortcuts.shortcuts(for: .playPause).first {
+            let label = shortcut.chips.joined(separator: " + ")
+            let action = shortcut.kind == .doubleTap ? "Double-tap" : "Press"
+            return "\(action) \(label) or choose a session below."
+        }
+        return "Use Play below to listen to a reply or highlighted text."
+    }
+
+    private func readerContext(_ reply: Reading) -> String {
+        guard let section = player.sectionPosition else { return reply.sourceLabel }
+        return "\(reply.sourceLabel)  ·  Section \(section.index) of \(section.count)"
     }
 
     private var controls: some View {
-        HStack(spacing: 12) {
-            Button { player.previousSection() } label: { Image(systemName: "backward.end.fill") }.help("Start of section, or previous section")
-            Button { player.skip(-1) } label: { Image(systemName: "backward.fill") }.help("Previous sentence")
-            Button { controller.hotkeyTap() } label: {
-                Image(systemName: player.state == .playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 30))
-            }.help("Play or pause (right Option)")
-            Button { player.skip(1) } label: { Image(systemName: "forward.fill") }.help("Next sentence")
-            Button { player.nextSection() } label: { Image(systemName: "forward.end.fill") }.help("Next section")
-            Button { player.stop() } label: { Image(systemName: "stop.fill") }.help("Stop (double-tap right Option)")
-            Spacer()
-            Text(String(format: "%.1fx", settings.speed)).font(.system(.body, design: .monospaced)).frame(width: 40)
+        HStack(spacing: Design.Space.xSmall) {
+            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous section") {
+                player.previousSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: "backward.fill", title: "Previous sentence") {
+                player.skip(-1)
+            }.disabled(player.current == nil || player.sentenceIndex == 0)
+            PromptBackIconButton(symbol: player.state == .playing ? "pause.fill" : "play.fill",
+                                 title: player.state == .playing ? "Pause" : "Play",
+                                 kind: .primary, size: 38) {
+                controller.hotkeyTap()
+            }
+            PromptBackIconButton(symbol: "forward.fill", title: "Next sentence") {
+                player.skip(1)
+            }.disabled(player.sentenceIndex + 1 >= (player.current?.sentences.count ?? 0))
+            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or queued reply") {
+                player.nextSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: "stop.fill", title: "Stop") {
+                player.stop()
+            }.disabled(player.state == .idle)
+            Spacer(minLength: Design.Space.small)
             Slider(value: $settings.speed, in: 1.0...2.0, step: 0.1) { editing in
                 if !editing { player.settingsChanged() }
-            }.frame(width: 90)
+            }
+            .accessibilityLabel("Playback speed")
+            .frame(width: 76)
+            Text(settings.speed.formatted(.number.precision(.fractionLength(1))) + "×")
+                .font(Design.detail.monospacedDigit().weight(.semibold))
+                .frame(minWidth: 32, alignment: .trailing)
+                .accessibilityHidden(true)
         }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(Design.Space.small)
+        .modifier(PromptBackCard(fill: Design.surface))
     }
 
-    // MARK: sessions
+    private var visibleSessions: [TrackedSession] {
+        store.sessions.filter { $0.status != .ended || $0.lastReply != nil }
+    }
 
-    private var sessionList: some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private var sessionsAndNotices: some View {
+        VStack(alignment: .leading, spacing: Design.Space.small) {
             HStack {
-                Text("Sessions").font(.subheadline.bold())
+                Text("Sessions").font(Design.section)
                 Spacer()
-                Text("Bell = ding when done. Or add #listen to a prompt.").font(.caption2).foregroundColor(.secondary)
+                if !visibleSessions.isEmpty {
+                    Text("Bell or #listen to mark a session").font(Design.detail).foregroundStyle(Design.muted)
+                }
             }
-            .padding(.horizontal, 14).padding(.vertical, 6)
-
-            if store.sessions.isEmpty {
-                Text("No sessions yet. Install the Claude Code hook from Settings, then send a prompt.")
-                    .font(.caption).foregroundColor(.secondary)
-                    .padding(.horizontal, 14).padding(.bottom, 10)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(store.sessions.filter { $0.status != .ended || $0.lastReply != nil }) { s in
-                            SessionRow(session: s, isCurrent: player.current?.sessionId == s.id,
-                                       isQueued: player.queue.contains { $0.sessionId == s.id },
-                                       onPlay: { controller.playSession(id: s.id, bringForward: true) },
-                                       onOpen: { SystemBridge.open(s) },
-                                       onWatch: { store.setWatched(s.id, !s.watched) },
-                                       onRemove: {
-                                           if player.current?.sessionId == s.id { player.stop() }
-                                           store.remove(s.id)
-                                           player.removeFromQueue(sessionId: s.id)
-                                           controller.notifier.clear(s.id)
-                                       })
+            ScrollView {
+                VStack(alignment: .leading, spacing: Design.Space.small) {
+                    if visibleSessions.isEmpty {
+                        Text("No sessions yet. Install the Claude Code hook, then send a prompt.")
+                            .font(Design.body)
+                            .foregroundStyle(Design.muted)
+                            .padding(Design.Space.medium)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .modifier(PromptBackCard(fill: Design.surface))
+                    } else {
+                        LazyVStack(spacing: Design.Space.xSmall) {
+                            ForEach(visibleSessions) { session in
+                                sessionRow(session)
+                            }
                         }
                     }
+                    modelBanner
+                    warnings
                 }
-                .frame(maxHeight: 190)
             }
+            .frame(maxHeight: 198)
+            .layoutPriority(1)
         }
     }
 
-    // MARK: settings
-
-    private var settingsView: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if controller.kokoroVoices.isEmpty {
-                Text("Pick a voice after the natural voices finish downloading.")
-                    .font(.caption2).foregroundColor(.secondary)
-            } else {
-                HStack {
-                    Picker("Voice", selection: $settings.voiceId) {
-                        ForEach(controller.kokoroVoices.sorted(by: kokoroOrder), id: \.self) { v in
-                            Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
-                        }
-                    }
-                    .onChange(of: settings.voiceId) { _, id in
-                        player.resetVoiceFallback()
-                        player.kokoro.warmUp(voiceId: id)
-                        player.settingsChanged()
-                    }
-                    Button("Sample") { player.sampleVoice() }
-                }
-            }
-            Toggle("Ding for every new session (not only marked ones)", isOn: $settings.watchAllNew)
-            Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
-            Toggle("Pause when the mic turns on or right Command is pressed", isOn: $settings.pauseOnMic)
-            Toggle("Play a ding", isOn: $settings.playDing)
-            HStack {
-                Button("Quit PromptBack") { NSApp.terminate(nil) }
-            }
-        }
-        .font(.callout)
-        .padding(14)
+    private func sessionRow(_ session: TrackedSession) -> some View {
+        SessionRow(session: session, isCurrent: player.current?.sessionId == session.id,
+                   isQueued: player.queue.contains { $0.sessionId == session.id },
+                   onPlay: { controller.playSession(id: session.id, bringForward: true) },
+                   onOpen: { SystemBridge.open(session) },
+                   onWatch: { store.setWatched(session.id, !session.watched) },
+                   onRemove: {
+                       if player.current?.sessionId == session.id { player.stop() }
+                       store.remove(session.id)
+                       player.removeFromQueue(sessionId: session.id)
+                       controller.notifier.clear(session.id)
+                   })
     }
 
-    /// British voices first, then American; women before men within each.
-    private func kokoroOrder(_ a: String, _ b: String) -> Bool {
-        func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
-        return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
-    }
-
-    /// One-time download of the natural voices, shown until they're ready.
     @ViewBuilder private var modelBanner: some View {
         switch models.state {
         case .ready:
             EmptyView()
         case .missing:
-            HStack {
-                Text("Natural voices need a one-time \(KokoroModelStore.downloadSizeText) download. Until then a basic Mac voice reads.")
-                    .font(.caption)
-                Spacer()
-                Button("Download") { models.download() }
+            PromptBackNotice(symbol: "arrow.down.circle", title: "Natural voices",
+                             detail: "Download \(KokoroModelStore.downloadSizeText) once. Until then, PromptBack uses a Mac voice.") {
+                Button("Download") { models.download() }.controlSize(.small)
             }
-            .padding(10).background(Color.accentColor.opacity(0.1))
         case .downloading(let fraction):
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Downloading natural voices (\(KokoroModelStore.downloadSizeText))...").font(.caption)
+            PromptBackNotice(symbol: "arrow.down.circle", title: "Downloading natural voices",
+                             detail: KokoroModelStore.downloadSizeText) {
                 ProgressView(value: fraction)
+                    .accessibilityLabel("Natural voice download progress")
             }
-            .padding(10).background(Color.accentColor.opacity(0.1))
         case .failed(let message):
-            HStack {
-                Text("Download failed: \(message)").font(.caption).foregroundColor(.red)
-                Spacer()
-                Button("Retry") { models.download() }
+            PromptBackNotice(symbol: "exclamationmark.circle", title: "Voice download failed",
+                             detail: message, tone: Design.danger) {
+                Button("Retry") { models.download() }.controlSize(.small)
             }
-            .padding(10)
         }
     }
 
     @ViewBuilder private var warnings: some View {
         if let notice = player.voiceNotice {
-            Text(notice).font(.caption).foregroundColor(.orange).padding(8)
+            PromptBackNotice(symbol: "speaker.wave.2", title: "Using a Mac voice", detail: notice, tone: Design.attention) {
+                EmptyView()
+            }
         }
-        if let err = controller.serverError {
-            Text(err).font(.caption).foregroundColor(.red).padding(8)
+        if let error = controller.serverError {
+            PromptBackNotice(symbol: "exclamationmark.circle", title: "Session connection unavailable",
+                             detail: error, tone: Design.danger) { EmptyView() }
         }
         if !controller.accessibilityGranted {
-            HStack {
-                Text("Hotkey and highlight-to-read need Accessibility permission.").font(.caption)
-                Button("Open settings") { SystemBridge.openAccessibilitySettings() }.font(.caption)
+            PromptBackNotice(symbol: "keyboard", title: "Accessibility permission",
+                             detail: "Allow access to use modifier shortcuts and read highlighted text.", tone: Design.attention) {
+                Button("Open accessibility settings") { SystemBridge.openAccessibilitySettings() }.controlSize(.small)
             }
-            .padding(8)
         }
     }
 }
@@ -219,48 +255,52 @@ struct SessionRow: View {
     let onRemove: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle().fill(statusColor).frame(width: 8, height: 8).help(statusHelp)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(session.title).lineLimit(1).fontWeight(session.heard || session.lastReply == nil ? .regular : .semibold)
-                Text(detail).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+        HStack(spacing: Design.Space.xSmall) {
+            Image(systemName: status.symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(status.color)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.title)
+                    .lineLimit(1)
+                    .font(Design.body.weight(!session.heard && session.lastReply != nil ? .semibold : .regular))
+                Text(detail)
+                    .font(Design.detail)
+                    .foregroundStyle(Design.muted)
+                    .lineLimit(1)
+                    .help(detail)
             }
-            Spacer()
-            Button(action: onWatch) { Image(systemName: session.watched ? "bell.fill" : "bell") }
-                .help(session.watched ? "Marked: dings when done" : "Mark to ding when done")
-            Button(action: onOpen) { Image(systemName: "arrow.up.forward.app") }.help("Open in \(session.host.label)")
-            Button(action: onPlay) { Image(systemName: "play.fill") }.disabled(session.lastReply == nil).help("Play and open")
-            Button(action: onRemove) { Image(systemName: "archivebox") }.help("Archive: remove from this list")
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: Design.Space.xSmall)
+            PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
+                                 title: session.watched ? "Unmark session" : "Mark session to ding",
+                                 kind: session.watched ? .secondary : .quiet, size: 27, action: onWatch)
+            PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 27, action: onOpen)
+            PromptBackIconButton(symbol: "play.fill", title: "Play session", size: 27, action: onPlay)
+                .disabled(session.lastReply == nil)
+            PromptBackIconButton(symbol: "archivebox", title: "Archive session", size: 27, action: onRemove)
         }
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(isCurrent ? Color.accentColor.opacity(0.12) : Color.clear)
+        .padding(Design.Space.small)
+        .modifier(PromptBackCard(fill: isCurrent ? Design.inset : Design.surface))
         .contextMenu { Button("Archive", action: onRemove) }
     }
 
     private var detail: String {
-        var parts = [session.host.label]
-        if isQueued { parts.append("queued") }
-        if session.lastReply != nil && !session.heard { parts.append("unheard") }
+        var parts = [session.host.label, status.label]
+        if isCurrent { parts.append("In reader") }
+        if isQueued { parts.append("Queued") }
+        if session.lastReply != nil && !session.heard { parts.append("Unheard") }
         return parts.joined(separator: " · ")
     }
 
-    private var statusColor: Color {
+    private var status: (label: String, symbol: String, color: Color) {
         switch session.status {
-        case .running: return .orange
-        case .done: return session.heard ? .gray : .green
-        case .needsInput: return .yellow
-        case .idle, .ended: return .gray.opacity(0.5)
-        }
-    }
-
-    private var statusHelp: String {
-        switch session.status {
-        case .running: return "Working"
-        case .done: return "Finished"
-        case .needsInput: return "Waiting for you"
-        case .idle: return "Idle"
-        case .ended: return "Ended"
+        case .running: return ("Working", "ellipsis.circle", Design.attention)
+        case .done: return ("Finished", "checkmark.circle", session.heard ? Design.muted : Design.success)
+        case .needsInput: return ("Needs input", "exclamationmark.circle", Design.attention)
+        case .idle: return ("Idle", "circle", Design.muted)
+        case .ended: return ("Ended", "minus.circle", Design.muted)
         }
     }
 }

@@ -18,8 +18,10 @@ final class AppController: ObservableObject {
     let models = KokoroModelStore.shared
     private var modelWatch: AnyCancellable?
 
-    /// Shows the floating panel; set by the app delegate.
+    /// Set by the app delegate.
     var showPanel: (() -> Void)?
+    var togglePanel: (() -> Void)?
+    var openSettings: (() -> Void)?
 
     init() {
         player.store = store
@@ -28,8 +30,7 @@ final class AppController: ObservableObject {
             ids.forEach { self?.player.removeFromQueue(sessionId: $0); self?.notifier.clear($0) }
         }
         notifier.onPlay = { [weak self] id in self?.playSession(id: id, bringForward: true) }
-        hotkeys.onTap = { [weak self] in self?.hotkeyTap() }
-        hotkeys.onDoubleTap = { [weak self] in self?.player.stop() }
+        hotkeys.onAction = { [weak self] action in self?.perform(action) }
         hotkeys.onRightCommand = { [weak self] in
             guard let self = self, self.settings.pauseOnMic else { return }
             self.player.pause()
@@ -91,6 +92,13 @@ final class AppController: ObservableObject {
             guard let s = try? JSONDecoder().decode(Speak.self, from: req.body) else { return 400 }
             readText(s.text, title: s.title ?? "Text", source: "Sent to PromptBack")
             return 200
+        case ("POST", "/control"):
+            // {"action": "playPause" | "stop" | "nextSection" | ...}, the ShortcutAction names.
+            struct Control: Decodable { let action: String }
+            guard let c = try? JSONDecoder().decode(Control.self, from: req.body),
+                  let action = ShortcutAction(rawValue: c.action) else { return 400 }
+            perform(action)
+            return 200
         default:
             return 404
         }
@@ -105,6 +113,29 @@ final class AppController: ObservableObject {
     }
 
     // MARK: actions
+
+    func perform(_ action: ShortcutAction) {
+        switch action {
+        case .playPause: hotkeyTap()
+        case .stop: player.stop()
+        case .readSelection: readSelection()
+        case .nextSection: player.nextSection()
+        case .previousSection: player.previousSection()
+        case .nextSentence: player.skip(1)
+        case .previousSentence: player.skip(-1)
+        case .togglePanel: togglePanel?()
+        case .openSettings: openSettings?()
+        }
+    }
+
+    /// Reads whatever is highlighted in the front app, whatever is playing.
+    func readSelection() {
+        if let sel = SystemBridge.selectedTextViaAX() { return readText(sel, title: "Selection", source: appName()) }
+        SystemBridge.selectedTextViaClipboard { [weak self] text in
+            guard let self = self, let t = text else { return }
+            self.readText(t, title: "Selection", source: self.appName())
+        }
+    }
 
     func playSession(id: String, bringForward: Bool) {
         guard let s = store.session(id), let reply = s.lastReply else { return }

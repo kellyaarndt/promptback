@@ -58,7 +58,12 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
 
     private struct Clip { let audio: Data?; let duration: Double }
 
-    private var generation = 0
+    private var generation = 0               // changes when the text, voice or speed changes
+    // What the background queue should still generate: sentences from `wantFrom` up to the
+    // lookahead, for the current generation. Read from the queue, so it's lock-protected.
+    private let wantLock = NSLock()
+    private var wantGeneration = 0
+    private var wantFrom = 0
     private var clips: [Int: Clip] = [:]
     private var requested = Set<Int>()
     private var sentences: [Sentence] = []
@@ -85,19 +90,36 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
     }
 
     private func start(_ sentences: [Sentence], from index: Int, voiceId: String, speed: Double, silent: Bool) {
-        stopPlayback()
-        generation += 1
+        let voice = Self.bareVoice(voiceId)
+        // Skipping around the same reply keeps the sentences already generated.
+        let sameContent = !silent && !self.silent && sentences == self.sentences && voice == self.voice && speed == self.speed
+        stopPlayback(keepClips: sameContent)
+        if !sameContent {
+            generation += 1
+            clips = [:]
+            requested = []
+        }
         self.sentences = sentences
-        self.voice = Self.bareVoice(voiceId)
+        self.voice = voice
         self.speed = speed
         self.silent = silent
         paused = false
-        clips = [:]
-        requested = []
         guard index < sentences.count else { if !silent { delegate?.speechDidFinishAll() }; return }
         guard Self.isInstalled else { onFailure?("Kokoro voices aren't downloaded yet."); return }
-        waitingFor = index
-        requestAhead(from: index)
+        setWanted(from: index)
+        if clips[index] != nil { playClip(index) } else { waitingFor = index; requestAhead(from: index) }
+    }
+
+    private func setWanted(from index: Int) {
+        wantLock.lock()
+        wantGeneration = generation
+        wantFrom = index
+        wantLock.unlock()
+    }
+
+    private func isWanted(_ index: Int, generation gen: Int) -> Bool {
+        wantLock.lock(); defer { wantLock.unlock() }
+        return gen == wantGeneration && index >= wantFrom && index <= wantFrom + lookahead
     }
 
     private func requestAhead(from index: Int) {
@@ -107,6 +129,15 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
             let gen = generation, text = sentences[i].text, voice = voice, speed = Float(speed)
             queue.async { [weak self] in
                 guard let self = self else { return }
+                guard self.isWanted(i, generation: gen) else {
+                    // Skipped past or replaced before its turn: don't make the next sentence wait.
+                    DispatchQueue.main.async {
+                        guard gen == self.generation else { return }
+                        self.requested.remove(i)
+                        if self.waitingFor == i { self.requestAhead(from: i) } // skipped back to it meanwhile
+                    }
+                    return
+                }
                 let result: Result<[Float], Error> = Result { try self.loadedModel().synthesize(text, voice: voice, speed: speed) }
                 DispatchQueue.main.async { self.received(result, index: i, generation: gen) }
             }
@@ -138,6 +169,7 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
         player = p
         p.delegate = self
         playingIndex = index
+        setWanted(from: index)
         wordRanges = WordTiming.wordRanges(sentences[index].text)
         wordStarts = WordTiming.estimatedStarts(wordRanges: wordRanges, duration: clip.duration)
         lastWord = -1
@@ -148,7 +180,11 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
     }
 
     private func advance(after index: Int) {
-        clips[index] = nil
+        // Keep the last few sentences so skipping back is instant.
+        for k in clips.keys where k < index - 3 {
+            clips[k] = nil
+            requested.remove(k)
+        }
         let next = index + 1
         guard next < sentences.count else {
             playingIndex = nil
@@ -174,15 +210,21 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
         if let p = player, playingIndex != nil, !p.isPlaying { p.play() }
     }
 
-    func stop() { stopPlayback(); generation += 1 }
+    func stop() {
+        stopPlayback(keepClips: false)
+        generation += 1
+        clips = [:]
+        requested = []
+        setWanted(from: 0)
+    }
 
-    private func stopPlayback() {
+    private func stopPlayback(keepClips: Bool) {
         player?.stop()
         player = nil
         stopTimer()
         playingIndex = nil
         waitingFor = nil
-        clips = [:]
+        if !keepClips { clips = [:] }
     }
 
     // MARK: read-along

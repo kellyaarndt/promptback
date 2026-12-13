@@ -35,6 +35,14 @@ While it plays:
 
 Play a reply that has headings. ⏭ jumps to the next heading, and past the last one moves on to the next queued reply. ⏮ goes back to the start of the current section, and pressed again at the start, to the previous section. The panel's subtitle shows "section N of M".
 
+## 3c. Shortcuts
+
+Open Settings from the gear in the panel. Click the "Next section" field and press ⌃⌘N (or any combination). Expected: the chips show the new shortcut, and pressing it in another app skips to the next section while something plays. Click a field and tap right Command twice: it records "Double tap ⌘ Cmd →". Give a shortcut that another action already has: it moves, and Settings says from where.
+
+## 3d. Read ahead and jump
+
+While a long reply plays, scroll down in the panel. Expected: the view stays where you scrolled. Click a later sentence: playback jumps there and the view follows again. Skipping with ⏩ or ⏭ keeps playing without pressing play.
+
 ## 4. Keeps playing in the background
 
 Start a reply playing, then switch to Chrome and work there. Expected: audio continues and nothing pulls you back.

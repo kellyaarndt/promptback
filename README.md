@@ -30,11 +30,16 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Mark a session to ding | Bell icon in the panel, or put `#listen` in your prompt |
 | Skip a sentence | ⏪ and ⏩ in the panel |
 | Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
-| Jump to a sentence | Click it in the panel |
+| Jump to a sentence | Click it in the panel; playback continues from there |
+| Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
 | Show or hide the panel | Click the speaker icon in the menu bar |
 
 When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.
+
+**Change the shortcuts** in Settings (the gear in the panel, or Settings... in the menu bar icon's right-click menu). Every action, including next and previous section or sentence, read highlighted text, show the panel and open Settings, can have up to two shortcuts: a modifier key tapped once or twice (like right Option), or a key combination (like ⌃⌘P). Key combinations work in every app; modifier taps need Accessibility permission.
+
+**Control PromptBack from other tools** (Raycast, a Stream Deck, scripts) with `POST http://127.0.0.1:47823/control` and a body like `{"action": "nextSection"}`, sending the token header from `~/Library/Application Support/PromptBack/token.header`. Action names: `playPause`, `stop`, `readSelection`, `nextSection`, `previousSection`, `nextSentence`, `previousSentence`, `togglePanel`, `openSettings`.
 
 ## Install (from source)
 

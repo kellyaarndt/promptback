@@ -6,12 +6,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = AppController()
     private var statusItem: NSStatusItem!
     private var panel: NSPanel!
+    private var settingsWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildPanel()
         buildStatusItem()
         controller.showPanel = { [weak self] in self?.showPanel() }
+        controller.togglePanel = { [weak self] in
+            guard let self = self else { return }
+            self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
+        }
+        controller.openSettings = { [weak self] in self?.showSettings() }
         controller.start()
 
         // Menu-bar icon reflects playback and the queue.
@@ -34,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "PromptBack")
         statusItem.button?.title = queued > 0 ? " \(queued)" : ""
         statusItem.button?.imagePosition = .imageLeading
+        let state = playing ? "Playing a reply" : "Show PromptBack"
+        let description = queued > 0 ? "\(state), \(queued) queued" : state
+        statusItem.button?.toolTip = description
+        statusItem.button?.setAccessibilityLabel(description)
     }
 
     @objc private func statusClicked() {
@@ -41,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let menu = NSMenu()
             menu.addItem(withTitle: "Show PromptBack", action: #selector(showPanelAction), keyEquivalent: "").target = self
             menu.addItem(withTitle: "Play / pause", action: #selector(playPause), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Settings...", action: #selector(showSettingsAction), keyEquivalent: ",").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle: "Quit PromptBack", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
             statusItem.menu = menu
@@ -52,6 +63,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
+    @objc private func showSettingsAction() { showSettings() }
+
+    private func showSettings() {
+        if settingsWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 760),
+                             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            w.title = "PromptBack Settings"
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: SettingsView(controller: controller, settings: controller.settings))
+            w.center()
+            w.setFrameAutosaveName("PromptBackSettings")
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true) // menu-bar apps must activate to take key presses
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         controller.player.kokoro.shutdown()
@@ -60,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// A floating panel that never steals focus from the app you're working in.
     private func buildPanel() {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 600),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: PromptBackDesign.panelWidth, height: 620),
                         styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView],
                         backing: .buffered, defer: false)
         panel.title = "PromptBack"
@@ -74,11 +101,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isMovableByWindowBackground = true
         panel.contentView = NSHostingView(rootView: PanelView(controller: controller, player: controller.player,
                                                              store: controller.store, settings: controller.settings))
-        panel.contentMinSize = NSSize(width: 420, height: 480)
+        panel.contentMinSize = NSSize(width: PromptBackDesign.panelWidth, height: PromptBackDesign.panelMinHeight)
         panel.setFrameAutosaveName("PromptBackPanel")
+        // Older saved frames can predate the reader's minimum width.
         if !panel.setFrameUsingName("PromptBackPanel"), let screen = NSScreen.main {
             let f = screen.visibleFrame
-            panel.setFrameOrigin(NSPoint(x: f.maxX - 440, y: f.maxY - 620))
+            panel.setFrameTopLeftPoint(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.maxY - 20))
+        }
+        let size = panel.contentLayoutRect.size
+        if size.width < panel.contentMinSize.width || size.height < panel.contentMinSize.height {
+            panel.setContentSize(NSSize(width: max(size.width, panel.contentMinSize.width),
+                                        height: max(size.height, panel.contentMinSize.height)))
         }
     }
 
