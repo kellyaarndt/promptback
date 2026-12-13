@@ -3,12 +3,12 @@ import SwiftUI
 
 enum PromptBackDesign {
     // Median sRGB samples from the approved charcoal tile and cream mark.
-    private static let charcoalHex: UInt32 = 0x272724 // darkened from the icon's #353531 for contrast
+    private static let charcoalHex: UInt32 = 0x272724 // the icon's tile as it renders (measured on screen 2026-12-13); an earlier #353531 was a mis-sample
     private static let creamHex: UInt32 = 0xFDF0DC
     static let charcoal = sRGB(charcoalHex)
     static let cream = sRGB(creamHex)
 
-    // Cream and charcoal, sampled from the app icon (restored 2026-12-13 after trying pure black
+    // Cream and charcoal from the app icon (restored 2026-12-13 after trying pure black
     // and white). Light mode is cream with warm white cards and charcoal ink; dark mode is
     // charcoal with cream ink. The hub's hero card is charcoal with cream text in both.
     static let canvas = color(creamHex, charcoalHex)
