@@ -58,6 +58,8 @@ Without a signing certificate, builds are signed "ad hoc" and macOS treats each 
 
 To sign with a different identity, set `PROMPTBACK_SIGN_IDENTITY`.
 
+If the build says "unable to build chain to self-signed root", your keychain is missing Apple's current intermediate certificate (common when an expired older one is present). Download "Worldwide Developer Relations - G3" from https://www.apple.com/certificateauthority/, double-click it to add it to your login keychain, and build again. `security find-identity -v -p codesigning` should then list your Apple Development identity as valid.
+
 ### Connect Claude Code
 
 Preview the change first. Your other hooks and settings are kept:
