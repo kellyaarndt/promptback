@@ -4,7 +4,7 @@ PromptBack reads AI replies aloud on your Mac, so you can listen instead of read
 
 When a Claude Code session you've marked finishes, PromptBack dings. One tap of the right Option key plays the reply's final answer, skipping Claude's step-by-step narration, and brings that session to the front. The reply shows in a floating panel with the current sentence and word highlighted, so you can read along. Audio keeps playing while you work in other apps.
 
-It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac, or with Apple's built-in voices. Either way it's free, works offline, and your text never leaves your Mac.
+It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac, so it's free, works offline, and your text never leaves your Mac.
 
 > Status: early MVP (v0.1). Claude Code sources work today: the Claude desktop app's Code tab, VS Code and Terminal. claude.ai in Chrome, ChatGPT and Gemini are specced in [ARCHITECTURE.md](ARCHITECTURE.md) but not built yet.
 
@@ -81,23 +81,19 @@ This adds a small hook to `~/.claude/settings.json` (after backing it up). The h
 
 ## Voices
 
-### Natural voices (Kokoro, recommended)
-
-Kokoro is an open voice model (Apache 2.0) that sounds far more natural than Apple's voices and runs entirely on your Mac. Set it up once:
+PromptBack speaks with Kokoro, an open voice model (Apache 2.0) that sounds natural and runs entirely on your Mac. Set it up once:
 
 ```bash
 scripts/setup-kokoro.sh
 ```
 
-This needs Python 3.10 to 3.12 (`brew install python@3.12`) and an Apple Silicon Mac. It downloads about 250 MB (a Python environment, the model and its voices, checked against known hashes) into `~/Library/Application Support/PromptBack/kokoro`. Restart PromptBack, then pick a voice under Settings > Voice > Natural. Emma (British) is the default. Delete that folder to remove Kokoro.
+This needs Python 3.10 to 3.12 (`brew install python@3.12`) and an Apple Silicon Mac. It downloads about 250 MB (a Python environment, the model and its voices, checked against known hashes) into `~/Library/Application Support/PromptBack/kokoro`. Restart PromptBack, then pick a voice in Settings. Emma (British) is the default. Delete that folder to remove Kokoro.
 
-### Apple voices
-
-Apple's voices are the fallback when Kokoro isn't set up or fails. The better ones are free downloads: **System Settings > Accessibility > Spoken Content > System voice > Manage voices**. Restart PromptBack after downloading. See [docs/voices.md](docs/voices.md).
+If Kokoro isn't set up or stops working, PromptBack falls back to a basic built-in Mac voice so replies still play, and the panel says so. See [docs/voices.md](docs/voices.md).
 
 ## Privacy
 
-- Everything runs on your Mac. Kokoro and Apple's voices both speak on-device. Kokoro runs as a child process that talks to PromptBack over a pipe, not the network; generated audio is kept briefly in `~/Library/Caches/PromptBack/tts` and deleted after it plays.
+- Everything runs on your Mac. Kokoro (and the built-in fallback voice) speak on-device. Kokoro runs as a child process that talks to PromptBack over a pipe, not the network; generated audio is kept briefly in `~/Library/Caches/PromptBack/tts` and deleted after it plays.
 - The local server listens only on `127.0.0.1` and requires a random token stored in `~/Library/Application Support/PromptBack/` (readable only by you).
 - Session titles and the last reply of up to 40 recent sessions are kept in that folder so "unheard" and resume points survive restarts. Delete the folder to clear them.
 

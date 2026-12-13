@@ -120,38 +120,28 @@ struct PanelView: View {
 
     private var settingsView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Picker("Voice", selection: $settings.voiceId) {
-                    if !controller.kokoroVoices.isEmpty {
-                        Section("Natural (Kokoro, on this Mac)") {
-                            ForEach(controller.kokoroVoices.sorted(by: kokoroOrder), id: \.self) { v in
-                                Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
-                            }
-                        }
-                    }
-                    Section("Apple") {
-                        ForEach(Settings.englishVoices(), id: \.identifier) { v in
-                            Text(Settings.displayName(v)).tag(v.identifier)
-                        }
-                    }
-                }
-                .onChange(of: settings.voiceId) { id in
-                    player.resetVoiceFallback()
-                    if id.hasPrefix(KokoroEngine.voicePrefix) { player.kokoro.warmUp() }
-                    player.settingsChanged()
-                }
-                Button("Sample") { player.sampleVoice() }
-            }
             if controller.kokoroVoices.isEmpty {
-                Text("For natural voices, run scripts/setup-kokoro.sh from the PromptBack folder, then restart PromptBack.")
+                Text("Voices need Kokoro. Run scripts/setup-kokoro.sh from the PromptBack folder, then restart PromptBack. Until then a basic Mac voice reads aloud.")
                     .font(.caption2).foregroundColor(.secondary)
+            } else {
+                HStack {
+                    Picker("Voice", selection: $settings.voiceId) {
+                        ForEach(controller.kokoroVoices.sorted(by: kokoroOrder), id: \.self) { v in
+                            Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
+                        }
+                    }
+                    .onChange(of: settings.voiceId) { _ in
+                        player.resetVoiceFallback()
+                        player.kokoro.warmUp()
+                        player.settingsChanged()
+                    }
+                    Button("Sample") { player.sampleVoice() }
+                }
             }
             Toggle("Ding for every new session (not only marked ones)", isOn: $settings.watchAllNew)
             Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
             Toggle("Pause when the mic turns on or right Command is pressed", isOn: $settings.pauseOnMic)
             Toggle("Play a ding", isOn: $settings.playDing)
-            Text("More voices: System Settings > Accessibility > Spoken Content > System voice > Manage voices. Restart PromptBack after downloading.")
-                .font(.caption2).foregroundColor(.secondary)
             HStack {
                 Button("Quit PromptBack") { NSApp.terminate(nil) }
             }

@@ -11,37 +11,9 @@ Kokoro v1.0 is an open-weight voice model (Apache 2.0) that runs on your Mac. Se
 
 Emma (British) is the default. Use Settings > Sample to compare.
 
-## Apple voices
+## Fallback voice
 
-PromptBack also uses Apple's on-device voices, as the fallback. They're free, work offline and are licensed for use on your own Mac, so sharing PromptBack doesn't involve sharing voices: each person uses the voices installed on their Mac.
-
-## Where to get them
-
-System Settings > Accessibility > Spoken Content > System voice > Manage voices. Pick English, then download. Restart PromptBack afterwards so it sees the new voices.
-
-Apple voices come in three tiers. PromptBack lists the best first and hides the novelty voices.
-
-| Tier | Sound | Size |
-|---|---|---|
-| Premium | Most natural, the best for long listening | Large download |
-| Enhanced | Natural, slightly flatter | Medium |
-| Compact (default installs) | Robotic | Small |
-
-## Recommended starting points
-
-Female voices with a clear, measured delivery. Confirmed installed and working on macOS on 2026-12-13:
-
-| Voice | Accent | Tier | Voice ID |
-|---|---|---|---|
-| Serena | British | Premium | `com.apple.voice.premium.en-GB.Serena` |
-| Ava | American | Premium | `com.apple.voice.premium.en-US.Ava` |
-| Kate | British | Enhanced | `com.apple.voice.enhanced.en-GB.Kate` |
-| Martha | British | Enhanced | `com.apple.ttsbundle.siri_Martha_en-GB_premium` |
-| Allison | American | Enhanced | `com.apple.voice.enhanced.en-US.Allison` |
-| Susan | American | Enhanced | `com.apple.voice.enhanced.en-US.Susan` |
-| Samantha | American | Enhanced | `com.apple.voice.enhanced.en-US.Samantha` |
-
-PromptBack defaults to Serena (Premium) when it's installed, then Ava (Premium), then the best English voice it finds. Use Settings > Sample in the panel to compare.
+If Kokoro isn't set up or stops working, PromptBack reads with the best built-in Mac voice it finds (Apple's Premium voices, such as Serena, sound best) and shows a note in the panel. Apple voices aren't offered in the voice picker: they sound noticeably robotic next to Kokoro. To improve the fallback, download a Premium voice in System Settings > Accessibility > Spoken Content > System voice > Manage voices.
 
 ## Cloud voices (planned, opt-in)
 

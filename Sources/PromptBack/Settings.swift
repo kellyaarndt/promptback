@@ -35,13 +35,10 @@ final class Settings: ObservableObject {
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         prepareHookFiles()
-        // The first time Kokoro is available, switch to its default voice once.
-        if KokoroEngine.isInstalled, !d.bool(forKey: "kokoroDefaultApplied") {
-            d.set(true, forKey: "kokoroDefaultApplied")
-            if !voiceId.hasPrefix(KokoroEngine.voicePrefix) {
-                voiceId = Settings.defaultKokoroVoice
-                d.set(voiceId, forKey: "voiceId") // didSet doesn't run inside init
-            }
+        // Kokoro voices are the only ones offered; Apple's are a hidden fallback.
+        if KokoroEngine.isInstalled, !voiceId.hasPrefix(KokoroEngine.voicePrefix) {
+            voiceId = Settings.defaultKokoroVoice
+            d.set(voiceId, forKey: "voiceId") // didSet doesn't run inside init
         }
     }
 

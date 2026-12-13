@@ -48,7 +48,7 @@ Built with Swift Package Manager rather than an Xcode project, so contributors o
 
 - `AppleSpeechEngine`: `AVSpeechSynthesizer`, which reports each word as it's spoken.
 - `KokoroEngine`: voice ids starting `kokoro:`. Runs `kokoro/promptback_kokoro.py` (kokoro-onnx 0.6.1, Kokoro v1.0 fp16 ONNX) as a child process, talking JSON lines over stdin and stdout, so nothing listens on a port. It requests three sentences ahead of playback and plays WAV clips with `AVAudioPlayer`. Generation runs about 4 to 5 times faster than real time on Apple Silicon (measured 2026-12-13), so the next sentence is ready before the current one ends. The helper's `create_timed` phoneme timings are grouped into spoken words, and `WordTiming` lines them up with the written words for the highlight (by position when the counts differ, such as "26" spoken as two words).
-- If Kokoro isn't set up or fails, playback falls back to the best installed Apple voice and the panel says so.
+- If Kokoro isn't set up or fails, playback falls back to the best installed Apple voice and the panel says so. Apple voices are not offered in the picker (decided 2026-12-13: too robotic next to Kokoro).
 
 Sharing note: today Kokoro needs `scripts/setup-kokoro.sh` and a local Python. Before a public download, replace the Python helper with a native runtime (onnxruntime's Swift package plus a phonemizer) or bundle it, and download the model on first launch.
 
