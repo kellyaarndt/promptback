@@ -2,7 +2,7 @@
 # Builds PromptBack.app from source. Needs only the Xcode Command Line Tools.
 #
 #   scripts/build-app.sh            build to build/PromptBack.app
-#   scripts/build-app.sh --install  also copy to ~/Applications and open it
+#   scripts/build-app.sh --install  also copy to /Applications and open it
 #
 # Signing: by default the app is signed ad hoc, which macOS treats as a new app on every
 # rebuild, so you re-grant Accessibility each time. To avoid that, set
@@ -47,10 +47,12 @@ codesign --force --deep --sign "$IDENTITY" "$APP" >/dev/null
 echo "Built $APP (signed with: ${IDENTITY/-/ad hoc})"
 
 if [ "${1:-}" = "--install" ]; then
-  mkdir -p "$HOME/Applications"
+  DEST="/Applications"
+  [ -w "$DEST" ] || DEST="$HOME/Applications" # fall back when /Applications isn't writable
+  mkdir -p "$DEST"
   pkill -x PromptBack 2>/dev/null || true
-  rm -rf "$HOME/Applications/PromptBack.app"
-  cp -R "$APP" "$HOME/Applications/"
-  open "$HOME/Applications/PromptBack.app"
-  echo "Installed to ~/Applications/PromptBack.app and opened it."
+  rm -rf "$DEST/PromptBack.app"
+  cp -R "$APP" "$DEST/"
+  open "$DEST/PromptBack.app"
+  echo "Installed to $DEST/PromptBack.app and opened it."
 fi
