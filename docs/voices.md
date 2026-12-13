@@ -2,7 +2,7 @@
 
 ## Kokoro (natural, recommended)
 
-Kokoro v1.0 is an open-weight voice model (Apache 2.0) that runs on your Mac. Set it up with `scripts/setup-kokoro.sh` (see README). English voices:
+Kokoro v1.0 is an open-weight voice model (Apache 2.0) that runs on your Mac. PromptBack downloads it once (341 MB) when you click Download in the panel. English voices:
 
 | Accent | Women | Men |
 |---|---|---|

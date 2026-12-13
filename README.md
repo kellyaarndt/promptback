@@ -38,7 +38,7 @@ When nothing is playing, a tap picks what to read in this order: text you've hig
 
 ## Install (from source)
 
-You need macOS 13 or later and the Xcode Command Line Tools (`xcode-select --install`). Full Xcode is not required.
+You need macOS 15 or later on Apple Silicon and the Xcode Command Line Tools (`xcode-select --install`). Full Xcode is not required.
 
 ```bash
 git clone https://github.com/kellyaarndt/promptback.git
@@ -82,19 +82,15 @@ This adds a small hook to `~/.claude/settings.json` (after backing it up). The h
 
 ## Voices
 
-PromptBack speaks with Kokoro, an open voice model (Apache 2.0) that sounds natural and runs entirely on your Mac. Set it up once:
+PromptBack speaks with Kokoro, an open voice model (Apache 2.0) that sounds natural and runs entirely on your Mac through Apple's CoreML. Nothing to install: the first time you open PromptBack, the panel offers a one-time 341 MB download of the model and voices. Every file is pinned to an exact version and checked against its SHA-256 checksum. Then pick a voice in Settings. Emma (British) is the default.
 
-```bash
-scripts/setup-kokoro.sh
-```
+On an M1 Pro, Kokoro uses about 500 to 600 MB of memory while PromptBack runs and generates speech 6 to 8 times faster than real time, so the first sentence starts within a second or two. Loading the model when PromptBack starts takes about 5 seconds (longer the very first time, while macOS prepares it for your chip).
 
-This needs Python 3.10 to 3.12 (`brew install python@3.12`) and an Apple Silicon Mac. It downloads about 250 MB (a Python environment, the model and its voices, checked against known hashes) and uses about 350 MB of disk in `~/Library/Application Support/PromptBack/kokoro`. While PromptBack runs, the Kokoro helper uses about 240 MB of memory when idle and up to about 720 MB while generating speech (measured on an M1 Pro). Restart PromptBack, then pick a voice in Settings. Emma (British) is the default. Delete that folder to remove Kokoro.
-
-If Kokoro isn't set up or stops working, PromptBack falls back to a basic built-in Mac voice so replies still play, and the panel says so. See [docs/voices.md](docs/voices.md).
+Until the download finishes, or if Kokoro ever fails, PromptBack reads with a basic built-in Mac voice so replies still play, and the panel says so. See [docs/voices.md](docs/voices.md).
 
 ## Privacy
 
-- Everything runs on your Mac. Kokoro (and the built-in fallback voice) speak on-device. Kokoro runs as a child process that talks to PromptBack over a pipe, not the network; generated audio is kept briefly in `~/Library/Caches/PromptBack/tts` and deleted after it plays.
+- Everything runs on your Mac. Kokoro (and the built-in fallback voice) speak on-device, inside PromptBack. The only network use is the one-time model download from Hugging Face and GitHub.
 - The local server listens only on `127.0.0.1` and requires a random token stored in `~/Library/Application Support/PromptBack/` (readable only by you).
 - Session titles and the last reply of up to 40 recent sessions are kept in that folder so "unheard" and resume points survive restarts. Delete the folder to clear them.
 

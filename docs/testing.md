@@ -70,6 +70,10 @@ While a reply plays, press your Wispr Flow key (right Command) or start any app 
 
 Archive a desktop Code tab session that's in the PromptBack list. Expected: it disappears from PromptBack within about 10 seconds. Deleting a session does the same.
 
+## 9c. First-launch voice download
+
+On a Mac without the voices, the panel shows "Natural voices need a one-time 341 MB download". Click Download. Expected: a progress bar, then the banner disappears and replies play in Emma's voice. Until then replies play in a basic Mac voice.
+
 ## 10. Voices
 
 Click the gear in the panel, pick a voice, and click Sample. Only Kokoro voices are listed. With a Kokoro voice, the word highlight should stay in step with the audio; if Kokoro fails, an orange note says playback switched to an Apple voice.

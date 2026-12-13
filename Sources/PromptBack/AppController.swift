@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import PromptBackCore
 
 /// Wires sources, sessions, the player and the hotkey together.
@@ -14,6 +15,8 @@ final class AppController: ObservableObject {
     @Published var serverError: String?
     @Published var accessibilityGranted = false
     @Published var kokoroVoices: [String] = KokoroEngine.isInstalled ? KokoroEngine.knownVoices : []
+    let models = KokoroModelStore.shared
+    private var modelWatch: AnyCancellable?
 
     /// Shows the floating panel; set by the app delegate.
     var showPanel: (() -> Void)?
@@ -38,8 +41,12 @@ final class AppController: ObservableObject {
     }
 
     func start() {
-        player.kokoro.onVoices = { [weak self] v in self?.kokoroVoices = v }
-        if settings.voiceId.hasPrefix(KokoroEngine.voicePrefix) { player.kokoro.warmUp() }
+        modelWatch = models.$state.receive(on: RunLoop.main).sink { [weak self] state in
+            guard let self = self, state == .ready else { return }
+            self.kokoroVoices = KokoroEngine.knownVoices
+            self.player.resetVoiceFallback()
+            self.player.kokoro.warmUp(voiceId: self.settings.voiceId)
+        }
         notifier.setUp()
         accessibilityGranted = SystemBridge.ensureAccessibility(prompt: true)
         hotkeys.start()

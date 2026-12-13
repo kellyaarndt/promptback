@@ -86,6 +86,20 @@ public enum WordTiming {
         return ranges
     }
 
+    /// Start times estimated from the clip's length when the voice gives no timings:
+    /// each word gets time in proportion to its length, plus a little for the gap after it.
+    public static func estimatedStarts(wordRanges: [NSRange], duration: Double, leadIn: Double = 0.05, tail: Double = 0.15) -> [Double] {
+        guard !wordRanges.isEmpty, duration > 0 else { return [] }
+        let weights = wordRanges.map { Double($0.length) + 1.5 }
+        let total = weights.reduce(0, +)
+        let span = max(duration - leadIn - tail, duration * 0.5)
+        var t = min(leadIn, duration * 0.1)
+        return weights.map { w in
+            defer { t += span * w / total }
+            return t
+        }
+    }
+
     /// Start time, in seconds, for each written word.
     public static func starts(wordRanges: [NSRange], spoken: [(start: Double, end: Double)]) -> [Double] {
         guard !wordRanges.isEmpty, !spoken.isEmpty else { return [] }

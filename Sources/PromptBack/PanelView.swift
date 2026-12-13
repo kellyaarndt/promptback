@@ -7,6 +7,7 @@ struct PanelView: View {
     @ObservedObject var player: Player
     @ObservedObject var store: SessionStore
     @ObservedObject var settings: Settings
+    @ObservedObject var models: KokoroModelStore = .shared
     @State private var showSettings = false
 
     var body: some View {
@@ -15,6 +16,7 @@ struct PanelView: View {
             Divider()
             reader
             controls
+            modelBanner
             Divider()
             sessionList
             if showSettings { Divider(); settingsView }
@@ -126,7 +128,7 @@ struct PanelView: View {
     private var settingsView: some View {
         VStack(alignment: .leading, spacing: 8) {
             if controller.kokoroVoices.isEmpty {
-                Text("Voices need Kokoro. Run scripts/setup-kokoro.sh from the PromptBack folder, then restart PromptBack. Until then a basic Mac voice reads aloud.")
+                Text("Pick a voice after the natural voices finish downloading.")
                     .font(.caption2).foregroundColor(.secondary)
             } else {
                 HStack {
@@ -135,9 +137,9 @@ struct PanelView: View {
                             Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
                         }
                     }
-                    .onChange(of: settings.voiceId) { _ in
+                    .onChange(of: settings.voiceId) { _, id in
                         player.resetVoiceFallback()
-                        player.kokoro.warmUp()
+                        player.kokoro.warmUp(voiceId: id)
                         player.settingsChanged()
                     }
                     Button("Sample") { player.sampleVoice() }
@@ -159,6 +161,35 @@ struct PanelView: View {
     private func kokoroOrder(_ a: String, _ b: String) -> Bool {
         func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
         return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
+    }
+
+    /// One-time download of the natural voices, shown until they're ready.
+    @ViewBuilder private var modelBanner: some View {
+        switch models.state {
+        case .ready:
+            EmptyView()
+        case .missing:
+            HStack {
+                Text("Natural voices need a one-time \(KokoroModelStore.downloadSizeText) download. Until then a basic Mac voice reads.")
+                    .font(.caption)
+                Spacer()
+                Button("Download") { models.download() }
+            }
+            .padding(10).background(Color.accentColor.opacity(0.1))
+        case .downloading(let fraction):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Downloading natural voices (\(KokoroModelStore.downloadSizeText))...").font(.caption)
+                ProgressView(value: fraction)
+            }
+            .padding(10).background(Color.accentColor.opacity(0.1))
+        case .failed(let message):
+            HStack {
+                Text("Download failed: \(message)").font(.caption).foregroundColor(.red)
+                Spacer()
+                Button("Retry") { models.download() }
+            }
+            .padding(10)
+        }
     }
 
     @ViewBuilder private var warnings: some View {

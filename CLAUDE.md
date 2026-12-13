@@ -16,7 +16,8 @@ Read ARCHITECTURE.md before changing anything structural.
 - No secrets in the repo. API keys go in the macOS Keychain.
 - Text cleanup rules live in `Sources/PromptBackCore/SpeechText.swift`. Every new rule gets a check in `Sources/promptback-selftest/main.swift`, ideally from a real reply.
 - Facts about other apps' internals (deep links, hook fields, selectors) get a source and date in a comment, because they break when those apps update.
-- Target macOS 13. Don't use newer APIs without an availability check.
+- Target macOS 15 (Kokoro on CoreML needs it). Don't use newer APIs without an availability check.
+- `Sources/KokoroCoreML` is adapted from soniqo/speech-swift (Apache 2.0). Record every change to those files in its NOTICE.md, and keep `KokoroManifest.swift` pinned to exact revisions with SHA-256 checksums.
 - Keep `install-hook.py` non-destructive: it must preserve every non-PromptBack setting and back up `settings.json` first.
 
 ## Style

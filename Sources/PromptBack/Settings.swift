@@ -36,7 +36,7 @@ final class Settings: ObservableObject {
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         prepareHookFiles()
         // Kokoro voices are the only ones offered; Apple's are a hidden fallback.
-        if KokoroEngine.isInstalled, !voiceId.hasPrefix(KokoroEngine.voicePrefix) {
+        if !voiceId.hasPrefix(KokoroEngine.voicePrefix) {
             voiceId = Settings.defaultKokoroVoice
             d.set(voiceId, forKey: "voiceId") // didSet doesn't run inside init
         }
@@ -85,7 +85,7 @@ final class Settings: ObservableObject {
     static let defaultKokoroVoice = KokoroEngine.voicePrefix + "bf_emma"
 
     static func preferredDefaultVoice() -> String {
-        KokoroEngine.isInstalled ? defaultKokoroVoice : bestAppleVoice()
+        defaultKokoroVoice // until Kokoro is downloaded, playback falls back to bestAppleVoice()
     }
 
     static func bestAppleVoice() -> String {
