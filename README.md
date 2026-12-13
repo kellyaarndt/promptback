@@ -34,6 +34,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
 | Show or hide the panel | Click the PromptBack logo in the menu bar, or open PromptBack from Applications |
+| Light or dark | Settings > Appearance: Match my Mac (default), Light or Dark |
 
 When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.
 

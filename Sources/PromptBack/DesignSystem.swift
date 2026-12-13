@@ -8,21 +8,26 @@ enum PromptBackDesign {
     static let charcoal = sRGB(charcoalHex)
     static let cream = sRGB(creamHex)
 
-    static let canvas = color(creamHex, charcoalHex)
-    static let surface = color(0xFFFAF2, 0x2B2B28)
-    static let inset = color(0xEFE2CE, 0x42423C)
+    // Palette tuned to Wispr Flow's look (2026-12-13): warm off-white backgrounds, near-white
+    // cards with thin warm-gray borders, near-black text, black primary buttons, a lilac accent
+    // for the spoken word and a deep green for success. Dark mode is a neutral graphite version.
+    static let canvas = color(0xF7F6F3, 0x1B1B1A)
+    static let surface = color(0xFDFDFC, 0x242423)
+    static let inset = color(0xEFEEEA, 0x30302E)
     static let text = Color(nsColor: readingInk)
     static let muted = Color(nsColor: readingMuted)
-    static let border = color(0xDACBB4, 0x57564E)
-    static let action = color(charcoalHex, creamHex)
-    static let onAction = color(creamHex, charcoalHex)
-    static let success = color(0x345A48, 0xAED0B8)
-    static let attention = color(0x804813, 0xF5BD84)
-    static let danger = color(0x9A352F, 0xFFA79C)
-    static let sentence = adaptive(0xF1E4CE, 0x454137)
-    static let word = adaptive(0xE0C9A3, 0x696050)
-    static let readingInk = adaptive(charcoalHex, creamHex)
-    static let readingMuted = adaptive(0x5F584C, 0xD5C6AF)
+    static let border = color(0xE7E5E0, 0x3A3936)
+    static let action = color(0x111111, 0xF5F4F1)
+    static let onAction = color(0xFFFFFF, 0x111111)
+    static let accent = color(0x6B3FA0, 0xC9B3F5)
+    static let accentSoft = color(0xEBDDFD, 0x3D2F57)
+    static let success = color(0x0F5C4C, 0x7FD1B6)
+    static let attention = color(0x9A5B13, 0xF2C27C)
+    static let danger = color(0xB3261E, 0xFF9A92)
+    static let sentence = adaptive(0xEFEDE8, 0x2C2B29)
+    static let word = adaptive(0xE6D9FB, 0x4B3A6B)
+    static let readingInk = adaptive(0x1C1B1A, 0xF3F2EF)
+    static let readingMuted = adaptive(0x77736D, 0xA8A49E)
 
     enum Space {
         static let xSmall: CGFloat = 4

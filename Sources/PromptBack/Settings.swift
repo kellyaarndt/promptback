@@ -1,5 +1,30 @@
+import AppKit
 import Foundation
 import AVFoundation
+
+/// The appearance preference for PromptBack windows.
+enum Theme: String, CaseIterable, Identifiable {
+    case light, dark, system
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .light: return "Light"
+        case .dark: return "Dark"
+        case .system: return "Follow system"
+        }
+    }
+
+    /// Applies to every PromptBack window. The design's colors have light and dark versions.
+    func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
 
 /// User settings plus the local files the Claude Code hook reads (port and token).
 final class Settings: ObservableObject {
@@ -18,6 +43,12 @@ final class Settings: ObservableObject {
     /// Pause when any app starts using the microphone (Wispr Flow, calls).
     @Published var pauseOnMic: Bool { didSet { d.set(pauseOnMic, forKey: "pauseOnMic") } }
     @Published var playDing: Bool { didSet { d.set(playDing, forKey: "playDing") } }
+    @Published var theme: Theme {
+        didSet {
+            d.set(theme.rawValue, forKey: "theme")
+            theme.apply()
+        }
+    }
 
     let port: UInt16 = Settings.defaultPort
     private(set) var token: String = ""
@@ -34,6 +65,7 @@ final class Settings: ObservableObject {
         openSessionOnPlay = d.object(forKey: "openSessionOnPlay") as? Bool ?? true
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
         playDing = d.object(forKey: "playDing") as? Bool ?? true
+        theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .system
         prepareHookFiles()
         // Kokoro voices are the only ones offered; Apple's are a hidden fallback.
         if !voiceId.hasPrefix(KokoroEngine.voicePrefix) {

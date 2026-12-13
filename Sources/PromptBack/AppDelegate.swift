@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        controller.settings.theme.apply()
         buildPanel()
         buildStatusItem()
         controller.showPanel = { [weak self] in self?.showPanel() }

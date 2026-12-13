@@ -118,6 +118,18 @@ struct SettingsView: View {
                 }
                 .accessibilityAddTraits(.isHeader)
 
+                section("Appearance") {
+                    card {
+                        Picker("Appearance", selection: $settings.theme) {
+                            ForEach(Theme.allCases) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .accessibilityLabel("Appearance")
+                        .frame(maxWidth: 360)
+                    }
+                }
+
                 section("Shortcuts") {
                     ForEach(ShortcutAction.allCases) { action in
                         ShortcutRow(action: action, shortcuts: shortcuts.shortcuts(for: action), recorder: recorder)
