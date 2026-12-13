@@ -8,6 +8,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: NSPanel!
     private var settingsWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
+    private var openedAtLogin = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // The launch event is only readable this early.
+        openedAtLogin = launchedAsLoginItem()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildPanel()
@@ -19,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.openSettings = { [weak self] in self?.showSettings() }
         controller.start()
+
+        // Opened by hand (Finder, Spotlight, Dock): show the panel so it's clear PromptBack is
+        // running. Started as a login item: stay quietly in the menu bar.
+        if !openedAtLogin { showPanel() }
 
         // Menu-bar icon reflects playback and the queue.
         controller.player.$state.combineLatest(controller.player.$queue)
@@ -78,6 +88,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true) // menu-bar apps must activate to take key presses
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Opening PromptBack again while it's running (from Applications, Spotlight or the Dock)
+    /// shows the panel. Menu-bar apps have no window to bring back by default.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPanel()
+        return false
+    }
+
+    private func launchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        return event.eventID == kAEOpenApplication
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     func applicationWillTerminate(_ notification: Notification) {
