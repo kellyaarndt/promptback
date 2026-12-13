@@ -42,6 +42,16 @@ Built with Swift Package Manager rather than an Xcode project, so contributors o
 4. Play cleans the markdown (`SpeechText`), splits sentences (`SentenceSplitter`, NaturalLanguage framework) and queues one utterance per sentence. `AVSpeechSynthesizer` reports each word's range, which drives the highlight.
 5. Pressing Play on a notification or panel row also brings the session forward. Replies that auto-advance from the queue don't, so you can keep working in another app.
 
+## Voices
+
+`Player` routes each reading to one `SpeechEngine`, chosen by the voice id:
+
+- `AppleSpeechEngine`: `AVSpeechSynthesizer`, which reports each word as it's spoken.
+- `KokoroEngine`: voice ids starting `kokoro:`. Runs `kokoro/promptback_kokoro.py` (kokoro-onnx 0.6.1, Kokoro v1.0 fp16 ONNX) as a child process, talking JSON lines over stdin and stdout, so nothing listens on a port. It requests three sentences ahead of playback and plays WAV clips with `AVAudioPlayer`. Generation runs about 4 to 5 times faster than real time on Apple Silicon (measured 2026-12-13), so the next sentence is ready before the current one ends. The helper's `create_timed` phoneme timings are grouped into spoken words, and `WordTiming` lines them up with the written words for the highlight (by position when the counts differ, such as "26" spoken as two words).
+- If Kokoro isn't set up or fails, playback falls back to the best installed Apple voice and the panel says so.
+
+Sharing note: today Kokoro needs `scripts/setup-kokoro.sh` and a local Python. Before a public download, replace the Python helper with a native runtime (onnxruntime's Swift package plus a phonemizer) or bundle it, and download the model on first launch.
+
 ## Opening a session
 
 | Host | Detected by | How PromptBack brings it forward |
@@ -91,6 +101,8 @@ Right Option was chosen because Wispr Flow uses right Command. A tap counts only
 **Claude desktop app chat (not Code).** No hooks. It needs an Accessibility-tree reader on the Electron window. Start with a one-day feasibility check; it will break when the app's UI changes.
 
 ### v0.3: cloud voices (opt-in)
+
+Kokoro (on-device, shipped in v0.1) covers natural speech for free. Cloud voices are for people who want the most expressive option:
 
 - `SpeechEngine` implementations for ElevenLabs (returns character timestamps, so read-along still works) and Google Chirp 3 HD.
 - Bring your own API key, stored in Keychain. Text goes straight from the Mac to the provider, never through a PromptBack server.

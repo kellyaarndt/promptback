@@ -78,6 +78,14 @@ let blocks = SpeechText.cleanStructured("Para one. Still one.\n\nPara two.\n\n- 
 let blockSentences = SentenceSplitter.split(blocks.text)
 check("sections by block", Sections.starts(text: blocks.text, headingOffsets: blocks.headingOffsets, sentences: blockSentences) == [0, 2, 3])
 
+// MARK: word timing
+
+let wr = WordTiming.wordRanges("Reads the final answer.")
+check("word ranges", wr.count == 4)
+check("timing one to one", WordTiming.starts(wordRanges: wr, spoken: [(0.1, 0.3), (0.35, 0.5), (0.55, 0.9), (0.95, 1.4)]) == [0.1, 0.35, 0.55, 0.95])
+let mismatch = WordTiming.starts(wordRanges: WordTiming.wordRanges("All 26 tests pass."), spoken: [(0.0, 0.2), (0.25, 0.5), (0.55, 0.7), (0.75, 1.0), (1.05, 1.3)])
+check("timing mismatch keeps order", mismatch.count == 4 && mismatch == mismatch.sorted() && mismatch.first == 0.0)
+
 // MARK: sessions
 
 check("listen tag", SessionRules.wantsListen("fix the build #listen"))

@@ -72,7 +72,7 @@ Archive a desktop Code tab session that's in the PromptBack list. Expected: it d
 
 ## 10. Voices
 
-Click the gear in the panel, pick a voice, and click Sample. Newly downloaded voices appear after you restart PromptBack.
+Click the gear in the panel, pick a voice, and click Sample. Kokoro voices are under "Natural"; Apple voices under "Apple". Newly downloaded Apple voices appear after you restart PromptBack. With a Kokoro voice, the word highlight should stay in step with the audio; if Kokoro fails, an orange note says playback switched to an Apple voice.
 
 ## If something doesn't work
 

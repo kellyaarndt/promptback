@@ -13,6 +13,7 @@ final class AppController: ObservableObject {
 
     @Published var serverError: String?
     @Published var accessibilityGranted = false
+    @Published var kokoroVoices: [String] = KokoroEngine.isInstalled ? KokoroEngine.knownVoices : []
 
     /// Shows the floating panel; set by the app delegate.
     var showPanel: (() -> Void)?
@@ -37,6 +38,8 @@ final class AppController: ObservableObject {
     }
 
     func start() {
+        player.kokoro.onVoices = { [weak self] v in self?.kokoroVoices = v }
+        if settings.voiceId.hasPrefix(KokoroEngine.voicePrefix) { player.kokoro.warmUp() }
         notifier.setUp()
         accessibilityGranted = SystemBridge.ensureAccessibility(prompt: true)
         hotkeys.start()

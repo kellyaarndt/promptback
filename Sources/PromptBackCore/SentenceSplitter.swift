@@ -6,6 +6,11 @@ import NaturalLanguage
 public struct Sentence: Equatable {
     public let range: NSRange
     public let text: String
+
+    public init(range: NSRange, text: String) {
+        self.range = range
+        self.text = text
+    }
 }
 
 public enum SentenceSplitter {
@@ -64,5 +69,38 @@ public enum Sections {
             if gap.contains("\n\n") { byBlock.append(i) }
         }
         return byBlock
+    }
+}
+
+/// Lines up the words in a sentence's text with the words a voice actually spoke, so the
+/// read-along highlight follows the audio. Spoken and written words don't always match one
+/// to one ("26" is spoken as two words), so a mismatch falls back to matching by position.
+public enum WordTiming {
+    /// UTF-16 ranges of the words in `text`.
+    public static func wordRanges(_ text: String) -> [NSRange] {
+        var ranges: [NSRange] = []
+        let ns = text as NSString
+        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byWords) { _, r, _, _ in
+            ranges.append(r)
+        }
+        return ranges
+    }
+
+    /// Start time, in seconds, for each written word.
+    public static func starts(wordRanges: [NSRange], spoken: [(start: Double, end: Double)]) -> [Double] {
+        guard !wordRanges.isEmpty, !spoken.isEmpty else { return [] }
+        if wordRanges.count == spoken.count { return spoken.map(\.start) }
+
+        // Place each written word by how far through the sentence it is (by characters),
+        // then snap to the nearest spoken word start.
+        let total = Double(wordRanges.reduce(0) { $0 + $1.length })
+        let first = spoken.first!.start
+        let span = max(spoken.last!.end - first, 0.001)
+        var before = 0.0
+        return wordRanges.map { r in
+            let estimate = first + span * (before / max(total, 1))
+            before += Double(r.length)
+            return spoken.min(by: { abs($0.start - estimate) < abs($1.start - estimate) })!.start
+        }
     }
 }

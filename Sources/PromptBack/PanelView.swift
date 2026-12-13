@@ -122,12 +122,29 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Picker("Voice", selection: $settings.voiceId) {
-                    ForEach(Settings.englishVoices(), id: \.identifier) { v in
-                        Text(Settings.displayName(v)).tag(v.identifier)
+                    if !controller.kokoroVoices.isEmpty {
+                        Section("Natural (Kokoro, on this Mac)") {
+                            ForEach(controller.kokoroVoices.sorted(by: kokoroOrder), id: \.self) { v in
+                                Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
+                            }
+                        }
+                    }
+                    Section("Apple") {
+                        ForEach(Settings.englishVoices(), id: \.identifier) { v in
+                            Text(Settings.displayName(v)).tag(v.identifier)
+                        }
                     }
                 }
-                .onChange(of: settings.voiceId) { _ in player.settingsChanged() }
+                .onChange(of: settings.voiceId) { id in
+                    player.resetVoiceFallback()
+                    if id.hasPrefix(KokoroEngine.voicePrefix) { player.kokoro.warmUp() }
+                    player.settingsChanged()
+                }
                 Button("Sample") { player.sampleVoice() }
+            }
+            if controller.kokoroVoices.isEmpty {
+                Text("For natural voices, run scripts/setup-kokoro.sh from the PromptBack folder, then restart PromptBack.")
+                    .font(.caption2).foregroundColor(.secondary)
             }
             Toggle("Ding for every new session (not only marked ones)", isOn: $settings.watchAllNew)
             Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
@@ -143,7 +160,16 @@ struct PanelView: View {
         .padding(14)
     }
 
+    /// British voices first, then American; women before men within each.
+    private func kokoroOrder(_ a: String, _ b: String) -> Bool {
+        func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
+        return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
+    }
+
     @ViewBuilder private var warnings: some View {
+        if let notice = player.voiceNotice {
+            Text(notice).font(.caption).foregroundColor(.orange).padding(8)
+        }
         if let err = controller.serverError {
             Text(err).font(.caption).foregroundColor(.red).padding(8)
         }

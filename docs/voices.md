@@ -1,6 +1,19 @@
 # Voices
 
-PromptBack uses Apple's on-device voices. They're free, work offline and are licensed for use on your own Mac, so sharing PromptBack doesn't involve sharing voices: each person uses the voices installed on their Mac.
+## Kokoro (natural, recommended)
+
+Kokoro v1.0 is an open-weight voice model (Apache 2.0) that runs on your Mac. Set it up with `scripts/setup-kokoro.sh` (see README). English voices:
+
+| Accent | Women | Men |
+|---|---|---|
+| British | Alice, Emma, Isabella, Lily | Daniel, Fable, George, Lewis |
+| American | Alloy, Aoede, Bella, Heart, Jessica, Kore, Nicole, Nova, River, Sarah, Sky | Adam, Echo, Eric, Liam, Michael, Onyx |
+
+Emma (British) is the default. Use Settings > Sample to compare.
+
+## Apple voices
+
+PromptBack also uses Apple's on-device voices, as the fallback. They're free, work offline and are licensed for use on your own Mac, so sharing PromptBack doesn't involve sharing voices: each person uses the voices installed on their Mac.
 
 ## Where to get them
 

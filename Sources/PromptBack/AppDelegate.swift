@@ -52,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controller.player.kokoro.shutdown()
+    }
     @objc private func playPause() { controller.hotkeyTap() }
 
     /// A floating panel that never steals focus from the app you're working in.

@@ -35,6 +35,14 @@ final class Settings: ObservableObject {
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         prepareHookFiles()
+        // The first time Kokoro is available, switch to its default voice once.
+        if KokoroEngine.isInstalled, !d.bool(forKey: "kokoroDefaultApplied") {
+            d.set(true, forKey: "kokoroDefaultApplied")
+            if !voiceId.hasPrefix(KokoroEngine.voicePrefix) {
+                voiceId = Settings.defaultKokoroVoice
+                d.set(voiceId, forKey: "voiceId") // didSet doesn't run inside init
+            }
+        }
     }
 
     /// Writes the port and a random token for the hook. Files are readable only by this user.
@@ -77,7 +85,13 @@ final class Settings: ObservableObject {
             }
     }
 
+    static let defaultKokoroVoice = KokoroEngine.voicePrefix + "bf_emma"
+
     static func preferredDefaultVoice() -> String {
+        KokoroEngine.isInstalled ? defaultKokoroVoice : bestAppleVoice()
+    }
+
+    static func bestAppleVoice() -> String {
         let preferred = ["com.apple.voice.premium.en-GB.Serena", "com.apple.voice.premium.en-US.Ava",
                          "com.apple.voice.enhanced.en-GB.Serena", "com.apple.voice.enhanced.en-GB.Kate"]
         let installed = Set(AVSpeechSynthesisVoice.speechVoices().map(\.identifier))

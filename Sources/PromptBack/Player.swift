@@ -36,13 +36,41 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var queue: [Reading] = []
 
-    private let engine: SpeechEngine
+    let apple = AppleSpeechEngine()
+    let kokoro = KokoroEngine()
     private let settings = Settings.shared
     weak var store: SessionStore?
+    /// Set when Kokoro failed and playback fell back to an Apple voice.
+    @Published private(set) var voiceNotice: String?
 
-    init(engine: SpeechEngine = AppleSpeechEngine()) {
-        self.engine = engine
-        engine.delegate = self
+    /// The engine for the chosen voice. Kokoro voices fall back to Apple when Kokoro isn't set up.
+    private var usesKokoro: Bool { settings.voiceId.hasPrefix(KokoroEngine.voicePrefix) && KokoroEngine.isInstalled && !kokoroFailed }
+    private var kokoroFailed = false
+    private var engine: SpeechEngine { usesKokoro ? kokoro : apple }
+    private var voiceForEngine: String { usesKokoro ? settings.voiceId : (settings.voiceId.hasPrefix(KokoroEngine.voicePrefix) ? Settings.bestAppleVoice() : settings.voiceId) }
+
+    init() {
+        apple.delegate = self
+        kokoro.delegate = self
+        kokoro.onFailure = { [weak self] message in self?.kokoroFailedWith(message) }
+    }
+
+    private func kokoroFailedWith(_ message: String) {
+        kokoroFailed = true
+        voiceNotice = message + " Using an Apple voice for now."
+        if state == .playing { jump(to: sentenceIndex) }
+    }
+
+    /// Lets Kokoro be tried again, for example after picking a voice.
+    func resetVoiceFallback() {
+        kokoroFailed = false
+        voiceNotice = nil
+    }
+
+    private func speakCurrent(from index: Int) {
+        guard let r = current else { return }
+        (usesKokoro ? apple as SpeechEngine : kokoro).stop() // only one engine talks at a time
+        engine.speak(r.sentences, from: index, voiceId: voiceForEngine, speed: settings.speed)
     }
 
     func play(_ reading: Reading, from index: Int = 0) {
@@ -53,7 +81,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         sentenceIndex = start
         wordRange = nil
         state = .playing
-        engine.speak(reading.sentences, from: start, voiceId: settings.voiceId, speed: settings.speed)
+        speakCurrent(from: start)
     }
 
     func enqueue(_ reading: Reading) {
@@ -87,7 +115,8 @@ final class Player: ObservableObject, SpeechEngineDelegate {
 
     func stop() {
         saveResumePoint()
-        engine.stop()
+        apple.stop()
+        kokoro.stop()
         state = .idle
         wordRange = nil
     }
@@ -97,7 +126,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         sentenceIndex = index
         wordRange = nil
         state = .playing
-        engine.speak(r.sentences, from: index, voiceId: settings.voiceId, speed: settings.speed)
+        speakCurrent(from: index)
     }
 
     func skip(_ delta: Int) { jump(to: sentenceIndex + delta) }
@@ -108,7 +137,8 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         guard let r = current else { return }
         if let next = r.sectionStarts.first(where: { $0 > sentenceIndex }) { return jump(to: next) }
         if let sid = r.sessionId { store?.markHeard(sid) }
-        engine.stop()
+        apple.stop()
+        kokoro.stop()
         state = .idle
         wordRange = nil
         playNextInQueue()
@@ -137,7 +167,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     func sampleVoice() {
         stop()
         engine.sample("Here is how this voice sounds reading back a reply. Signal, then insight, then action.",
-                      voiceId: settings.voiceId, speed: settings.speed)
+                      voiceId: voiceForEngine, speed: settings.speed)
     }
 
     private func resumeIndex(for r: Reading) -> Int {
