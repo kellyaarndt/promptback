@@ -1,0 +1,78 @@
+# Testing PromptBack
+
+A manual check of every v0.1 feature, about 10 minutes. Before you start, PromptBack should be running (speaker icon in the menu bar), Accessibility permission granted, and the Claude Code hook installed (see README).
+
+Quick health check from Terminal. It should print `ok`:
+
+```bash
+curl -s http://127.0.0.1:47823/health
+```
+
+## 1. A finished session dings and queues
+
+1. Start a **new** Claude Code session (the desktop app's Code tab, VS Code or Terminal). Sessions that were already open before the hook was installed don't send events.
+2. Send a prompt with `#listen` in it, for example: `Explain what a hash map is in four sentences #listen`
+3. Switch to another app, such as Chrome, while Claude works.
+
+Expected: when Claude finishes, you hear a ding, a notification appears, and the PromptBack panel shows the session with a green dot and "queued · unheard". The panel appears without taking focus from the app you're in.
+
+## 2. Play brings the session forward and reads the final answer
+
+1. Tap **right Option** once (or click Play on the notification).
+
+Expected: the reply plays in your chosen voice and the session's window comes to the front. Only the final answer is read, not Claude's tool steps. Code blocks are read as "Code block skipped" and tables as a one-line summary.
+
+## 3. Read-along and controls
+
+While it plays:
+- The current sentence is shaded and the current word is brighter.
+- Click any sentence in the panel: playback jumps there.
+- Drag the speed slider (1x to 2x): the change applies from the current sentence.
+- The back and forward buttons skip a sentence.
+- Tap right Option to pause and again to resume. Double-tap it to stop.
+
+## 4. Keeps playing in the background
+
+Start a reply playing, then switch to Chrome and work there. Expected: audio continues and nothing pulls you back.
+
+## 5. Resume where you stopped
+
+1. Play a reply and pause it partway.
+2. Play a different session's reply from the panel.
+3. Press Play on the first session again.
+
+Expected: it resumes at the sentence where you paused.
+
+## 6. Mark sessions without #listen
+
+1. Start a new session and send a prompt without `#listen`. It appears in the panel with an empty bell.
+2. Click the bell before Claude finishes.
+
+Expected: it dings when done. Sessions you don't mark never ding, but you can still play them from the panel.
+
+## 7. Queue
+
+Mark two sessions and let both finish while you're away. Expected: the menu-bar icon shows a count, and when the first reply ends the second starts on its own, without switching apps.
+
+## 8. Highlight to read, in any app
+
+Select a paragraph in Chrome, Notes or a PDF, then tap right Option (with nothing playing). Expected: the selection is read aloud. VS Code is excluded from the clipboard fallback, so selections there work only if VS Code exposes them through Accessibility.
+
+## 9. Pauses for dictation
+
+While a reply plays, press your Wispr Flow key (right Command) or start any app that uses the microphone. Expected: playback pauses.
+
+## 10. Voices
+
+Click the gear in the panel, pick a voice, and click Sample. Newly downloaded voices appear after you restart PromptBack.
+
+## If something doesn't work
+
+| Symptom | Check |
+|---|---|
+| No ding or session in the panel | Was the session started after the hook was installed? Is `curl -s http://127.0.0.1:47823/health` printing `ok`? |
+| Right Option does nothing | Accessibility permission. After an unsigned rebuild, remove PromptBack from the Accessibility list and add it again. |
+| Play doesn't open the session | Desktop app: the deep link may have changed in an app update. Terminal: allow PromptBack under Privacy & Security > Automation. |
+| Wrong session plays from the hotkey | With several sessions in one app, use the panel's play buttons; the hotkey's guess uses window titles. |
+
+When reporting a bug, include your macOS version, which app the session ran in, and what you expected.

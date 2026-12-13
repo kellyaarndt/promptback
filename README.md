@@ -50,11 +50,13 @@ This builds `PromptBack.app`, copies it to `/Applications` (or `~/Applications` 
 
 The right Option hotkey and reading highlighted text need it. When macOS asks, open **System Settings > Privacy & Security > Accessibility** and turn on PromptBack.
 
-Builds from source are signed "ad hoc", so macOS treats each rebuild as a new app. After rebuilding, remove PromptBack from the Accessibility list and add it again. To avoid that, sign with a stable identity, such as the free "Apple Development" certificate you get by signing in to Xcode with your Apple ID:
+Without a signing certificate, builds are signed "ad hoc" and macOS treats each rebuild as a new app, so you'd re-grant Accessibility every time. To avoid that, create a free Apple Development certificate once, and `build-app.sh` uses it automatically:
 
-```bash
-PROMPTBACK_SIGN_IDENTITY="Apple Development" scripts/build-app.sh --install
-```
+1. Open Xcode > Settings > Accounts and sign in with your Apple ID.
+2. Select your Apple ID, then your team ("Personal Team" is fine), and click **Manage Certificates**.
+3. Click **+** and choose **Apple Development**.
+
+To sign with a different identity, set `PROMPTBACK_SIGN_IDENTITY`.
 
 ### Connect Claude Code
 
@@ -92,7 +94,7 @@ swift build
 swift run promptback-selftest
 ```
 
-Architecture, roadmap and the specs for other sources are in [ARCHITECTURE.md](ARCHITECTURE.md). Rules for AI coding agents working on this repo are in [CLAUDE.md](CLAUDE.md).
+Architecture, roadmap and the specs for other sources are in [ARCHITECTURE.md](ARCHITECTURE.md). A manual test checklist is in [docs/testing.md](docs/testing.md). Rules for AI coding agents working on this repo are in [CLAUDE.md](CLAUDE.md).
 
 ## License
 
