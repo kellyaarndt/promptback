@@ -31,6 +31,10 @@ While it plays:
 - The back and forward buttons skip a sentence.
 - Tap right Option to pause and again to resume. Double-tap it to stop.
 
+## 3b. Section skip
+
+Play a reply that has headings. ⏭ jumps to the next heading, and past the last one moves on to the next queued reply. ⏮ goes back to the start of the current section, and pressed again at the start, to the previous section. The panel's subtitle shows "section N of M".
+
 ## 4. Keeps playing in the background
 
 Start a reply playing, then switch to Chrome and work there. Expected: audio continues and nothing pulls you back.
@@ -61,6 +65,10 @@ Select a paragraph in Chrome, Notes or a PDF, then tap right Option (with nothin
 ## 9. Pauses for dictation
 
 While a reply plays, press your Wispr Flow key (right Command) or start any app that uses the microphone. Expected: playback pauses.
+
+## 9b. Archive and delete sync
+
+Archive a desktop Code tab session that's in the PromptBack list. Expected: it disappears from PromptBack within about 10 seconds. Deleting a session does the same.
 
 ## 10. Voices
 

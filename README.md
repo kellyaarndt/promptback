@@ -17,6 +17,7 @@ It uses Apple's built-in voices, so it's free, works offline, and your text neve
 - **Speed from 1x to 2x**, plus sentence skip back and forward.
 - **Reads any highlighted text.** Select text in any app and tap right Option.
 - **Remembers where you stopped** in each reply and resumes there.
+- **Stays in sync with Claude Code.** Archive or delete a session in the Claude desktop app, or delete a Claude Code conversation, and it drops out of PromptBack within about 10 seconds.
 - **Pauses itself** when your microphone turns on (for example, when Wispr Flow starts dictating) or when you press right Command.
 
 ## Controls
@@ -27,6 +28,8 @@ It uses Apple's built-in voices, so it's free, works offline, and your text neve
 | Stop | Double-tap **right Option** |
 | Read highlighted text | Select text in any app, then tap **right Option** |
 | Mark a session to ding | Bell icon in the panel, or put `#listen` in your prompt |
+| Skip a sentence | ⏪ and ⏩ in the panel |
+| Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
 | Jump to a sentence | Click it in the panel |
 | Show or hide the panel | Click the speaker icon in the menu bar |
 

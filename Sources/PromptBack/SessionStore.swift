@@ -17,6 +17,8 @@ struct TrackedSession: Codable, Identifiable, Equatable {
     var heard: Bool
     var resumeSentence: Int?       // where playback stopped inside the reply
     var updatedAt: Date
+    var transcriptPath: String? = nil // Claude Code's conversation file
+    var seenInHost: Bool? = nil       // the host's own record was found at least once
 }
 
 /// Extra context the hook script adds from its environment.
@@ -33,6 +35,8 @@ final class SessionStore: ObservableObject {
 
     /// Called when a watched session finishes a reply.
     var onWatchedReply: ((TrackedSession) -> Void)?
+    /// Called with the ids of sessions removed because they were archived or deleted.
+    var onRemoved: (([String]) -> Void)?
 
     private let fileURL = Settings.supportDir.appendingPathComponent("sessions.json")
     private let maxSessions = 40
@@ -51,6 +55,7 @@ final class SessionStore: ObservableObject {
         if let h = env.hostSessionId, !h.isEmpty { s.hostSessionId = h }
         if let t = env.tty, !t.isEmpty, t != "??" { s.tty = t }
         if let c = p.cwd { s.cwd = c }
+        if let tp = p.transcriptPath, !tp.isEmpty { s.transcriptPath = tp }
         if let t = p.sessionTitle, !t.isEmpty { s.title = t }
         s.updatedAt = Date()
 
@@ -84,6 +89,41 @@ final class SessionStore: ObservableObject {
 
         upsert(s)
         if finishedWatched { onWatchedReply?(s) }
+    }
+
+    /// Drops sessions you archived or deleted in Claude Code. It only acts on what it can
+    /// see for certain: the desktop app's record says archived, or a record or conversation
+    /// file that existed before is now gone. If the desktop store can't be read, desktop
+    /// sessions are left alone.
+    func reconcile() {
+        let desktop = HostSessionIndex.desktopSessions()
+        let fm = FileManager.default
+        var removed: [String] = []
+        var changed = false
+
+        for i in sessions.indices {
+            let s = sessions[i]
+            if s.host == .claudeDesktop, let h = s.hostSessionId {
+                guard let desktop = desktop else { continue }
+                switch desktop[h] {
+                case .archived?: removed.append(s.id)
+                case .active?: if s.seenInHost != true { sessions[i].seenInHost = true; changed = true }
+                case nil: if s.seenInHost == true { removed.append(s.id) }
+                }
+            } else if let tp = s.transcriptPath {
+                if fm.fileExists(atPath: tp) {
+                    if s.seenInHost != true { sessions[i].seenInHost = true; changed = true }
+                } else if s.seenInHost == true {
+                    removed.append(s.id)
+                }
+            }
+        }
+
+        if !removed.isEmpty {
+            sessions.removeAll { removed.contains($0.id) }
+            onRemoved?(removed)
+        }
+        if changed || !removed.isEmpty { save() }
     }
 
     func setWatched(_ id: String, _ on: Bool) { mutate(id) { $0.watched = on } }

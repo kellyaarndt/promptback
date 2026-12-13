@@ -41,7 +41,8 @@ struct PanelView: View {
 
     private var subtitle: String {
         guard let r = player.current else { return "Tap right Option to play. Mark sessions with the bell." }
-        let pos = r.sentences.isEmpty ? "" : "  ·  sentence \(player.sentenceIndex + 1) of \(r.sentences.count)"
+        var pos = r.sentences.isEmpty ? "" : "  ·  sentence \(player.sentenceIndex + 1) of \(r.sentences.count)"
+        if let sec = player.sectionPosition { pos = "  ·  section \(sec.index) of \(sec.count)" + pos }
         let q = player.queue.isEmpty ? "" : "  ·  \(player.queue.count) queued"
         return r.sourceLabel + pos + q
     }
@@ -63,18 +64,20 @@ struct PanelView: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
+            Button { player.previousSection() } label: { Image(systemName: "backward.end.fill") }.help("Start of section, or previous section")
             Button { player.skip(-1) } label: { Image(systemName: "backward.fill") }.help("Previous sentence")
             Button { controller.hotkeyTap() } label: {
                 Image(systemName: player.state == .playing ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 30))
             }.help("Play or pause (right Option)")
             Button { player.skip(1) } label: { Image(systemName: "forward.fill") }.help("Next sentence")
+            Button { player.nextSection() } label: { Image(systemName: "forward.end.fill") }.help("Next section")
             Button { player.stop() } label: { Image(systemName: "stop.fill") }.help("Stop (double-tap right Option)")
             Spacer()
             Text(String(format: "%.1fx", settings.speed)).font(.system(.body, design: .monospaced)).frame(width: 40)
             Slider(value: $settings.speed, in: 1.0...2.0, step: 0.1) { editing in
                 if !editing { player.settingsChanged() }
-            }.frame(width: 110)
+            }.frame(width: 90)
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 14).padding(.vertical, 8)

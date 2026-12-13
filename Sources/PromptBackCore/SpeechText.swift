@@ -5,7 +5,16 @@ import Foundation
 public enum SpeechText {
     public static let codeBlockPlaceholder = "Code block skipped."
 
-    public static func clean(_ input: String) -> String {
+    /// Cleaned text plus where each heading starts (UTF-16 offsets), for section skipping.
+    public struct Cleaned: Equatable {
+        public let text: String
+        public let headingOffsets: [Int]
+    }
+
+    public static func clean(_ input: String) -> String { cleanStructured(input).text }
+
+    public static func cleanStructured(_ input: String) -> Cleaned {
+        let headingMark: Character = "\u{1}" // stripped below, after its position is recorded
         let lines = input.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var out: [String] = []
         var i = 0
@@ -40,10 +49,12 @@ public enum SpeechText {
 
             var line = trimmed
             var structural = false
+            var heading = false
 
             if line.hasPrefix("#") {
                 line = String(line.drop(while: { $0 == "#" })).trimmingCharacters(in: .whitespaces)
                 structural = true
+                heading = true
             }
             while line.hasPrefix(">") {
                 line = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
@@ -60,12 +71,22 @@ public enum SpeechText {
             if line.isEmpty { continue }
             // Headings and bullets get a full stop so the voice pauses between them.
             if structural, let last = line.last, !".!?:;".contains(last) { line += "." }
-            out.append(line)
+            out.append(heading ? String(headingMark) + line : line)
         }
 
         var text = out.joined(separator: "\n")
         text = text.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var plain = ""
+        var offsets: [Int] = []
+        var u16 = 0
+        for ch in text {
+            if ch == headingMark { offsets.append(u16); continue }
+            plain.append(ch)
+            u16 += String(ch).utf16.count
+        }
+        return Cleaned(text: plain, headingOffsets: offsets)
     }
 
     /// Inline markdown: links, emphasis, inline code, URLs, HTML.

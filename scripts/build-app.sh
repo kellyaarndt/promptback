@@ -59,6 +59,7 @@ if [ "${1:-}" = "--install" ]; then
   [ -w "$DEST" ] || DEST="$HOME/Applications" # fall back when /Applications isn't writable
   mkdir -p "$DEST"
   pkill -x PromptBack 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -x PromptBack >/dev/null || break; sleep 0.3; done
   rm -rf "$DEST/PromptBack.app"
   cp -R "$APP" "$DEST/"
   open "$DEST/PromptBack.app"

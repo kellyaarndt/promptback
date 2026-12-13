@@ -20,6 +20,9 @@ final class AppController: ObservableObject {
     init() {
         player.store = store
         store.onWatchedReply = { [weak self] s in self?.watchedReplyArrived(s) }
+        store.onRemoved = { [weak self] ids in
+            ids.forEach { self?.player.removeFromQueue(sessionId: $0); self?.notifier.clear($0) }
+        }
         notifier.onPlay = { [weak self] id in self?.playSession(id: id, bringForward: true) }
         hotkeys.onTap = { [weak self] in self?.hotkeyTap() }
         hotkeys.onDoubleTap = { [weak self] in self?.player.stop() }
@@ -46,6 +49,10 @@ final class AppController: ObservableObject {
         } catch {
             serverError = "Couldn't listen on 127.0.0.1:\(settings.port): \(error.localizedDescription)"
         }
+        // Drop sessions archived or deleted in Claude Code.
+        store.reconcile()
+        Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.store.reconcile() }
+
         // Accessibility can be granted while the app runs; re-check now and then.
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             guard let self = self else { return }

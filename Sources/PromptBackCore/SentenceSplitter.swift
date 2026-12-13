@@ -44,3 +44,25 @@ public enum SentenceSplitter {
         return best
     }
 }
+
+/// Sections for "skip to next section", like tracks in a music player.
+public enum Sections {
+    /// Sentence indices where sections start. Headings define sections when the reply has
+    /// at least two; otherwise each block separated by a blank line is a section.
+    public static func starts(text: String, headingOffsets: [Int], sentences: [Sentence]) -> [Int] {
+        guard !sentences.isEmpty else { return [] }
+        let headings = Set(headingOffsets)
+        var byHeading: Set<Int> = [0]
+        for (i, s) in sentences.enumerated() where headings.contains(s.range.location) { byHeading.insert(i) }
+        if byHeading.count >= 2 { return byHeading.sorted() }
+
+        let ns = text as NSString
+        var byBlock: [Int] = [0]
+        for i in 1..<sentences.count {
+            let prevEnd = NSMaxRange(sentences[i - 1].range)
+            let gap = ns.substring(with: NSRange(location: prevEnd, length: sentences[i].range.location - prevEnd))
+            if gap.contains("\n\n") { byBlock.append(i) }
+        }
+        return byBlock
+    }
+}

@@ -10,14 +10,17 @@ struct Reading: Identifiable, Equatable {
     let sourceLabel: String
     let text: String          // cleaned text, also what the panel shows
     let sentences: [Sentence]
+    let sectionStarts: [Int]  // sentence indices where sections begin
 
     init(sessionId: String?, replyKey: String?, title: String, sourceLabel: String, markdown: String) {
         self.sessionId = sessionId
         self.replyKey = replyKey
         self.title = title
         self.sourceLabel = sourceLabel
-        self.text = SpeechText.clean(markdown)
-        self.sentences = SentenceSplitter.split(self.text)
+        let cleaned = SpeechText.cleanStructured(markdown)
+        self.text = cleaned.text
+        self.sentences = SentenceSplitter.split(cleaned.text)
+        self.sectionStarts = Sections.starts(text: cleaned.text, headingOffsets: cleaned.headingOffsets, sentences: self.sentences)
     }
 
     static func == (a: Reading, b: Reading) -> Bool { a.id == b.id }
@@ -98,6 +101,33 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     }
 
     func skip(_ delta: Int) { jump(to: sentenceIndex + delta) }
+
+    /// Next section, like skipping to the next track. Past the last section it moves on
+    /// to the next queued reply, or stops.
+    func nextSection() {
+        guard let r = current else { return }
+        if let next = r.sectionStarts.first(where: { $0 > sentenceIndex }) { return jump(to: next) }
+        if let sid = r.sessionId { store?.markHeard(sid) }
+        engine.stop()
+        state = .idle
+        wordRange = nil
+        playNextInQueue()
+    }
+
+    /// Like a music player's back button: restart the current section, or go to the
+    /// previous one when you're already at its first sentence.
+    func previousSection() {
+        guard let r = current else { return }
+        let currentStart = r.sectionStarts.last(where: { $0 <= sentenceIndex }) ?? 0
+        if sentenceIndex > currentStart { return jump(to: currentStart) }
+        jump(to: r.sectionStarts.last(where: { $0 < currentStart }) ?? 0)
+    }
+
+    var sectionPosition: (index: Int, count: Int)? {
+        guard let r = current, r.sectionStarts.count > 1 else { return nil }
+        let i = r.sectionStarts.lastIndex(where: { $0 <= sentenceIndex }) ?? 0
+        return (i + 1, r.sectionStarts.count)
+    }
 
     /// Speed and voice changes apply from the current sentence.
     func settingsChanged() {

@@ -51,6 +51,13 @@ Built with Swift Package Manager rather than an Xcode project, so contributors o
 | Terminal.app | `TERM_PROGRAM=Apple_Terminal` | AppleScript selects the tab whose `tty` matches (asks once for Automation permission) |
 | iTerm, Ghostty, Warp | `TERM_PROGRAM` | Activates the app (no tab selection yet) |
 
+## Removing archived and deleted sessions
+
+Every 10 seconds `SessionStore.reconcile()` checks each tracked session:
+
+- Claude desktop app sessions: `HostSessionIndex` reads the app's per-session records at `~/Library/Application Support/Claude/claude-code-sessions/<account>/<org>/local_<id>.json`. A record with `isArchived: true` removes the session; a record that existed before and is now gone (deleted) removes it too. This layout was found in desktop app 19.9903.1 on 2026-12-13 and isn't a documented API. If the store can't be read, or reads as empty, desktop sessions are left alone rather than wiped.
+- Terminal and VS Code sessions: removed when the conversation file (`transcript_path` from the hook) that existed before is deleted. The command line has no archive.
+
 ## Knowing which session you're looking at
 
 When nothing is playing and you tap right Option, PromptBack checks the frontmost app. If it hosts sessions, it reads the focused window's title through Accessibility and matches it against session titles and folder names. With no match it falls back to that app's most recent session. This is a heuristic. The Claude desktop app's window title may not identify the session, so with several desktop sessions the panel's play buttons are the reliable path.

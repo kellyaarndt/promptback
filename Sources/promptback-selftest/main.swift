@@ -68,6 +68,16 @@ if sentences.count == 3 {
 }
 check("index containing", SentenceSplitter.index(containing: 20, in: sentences) == 1)
 
+// MARK: sections
+
+let sectioned = SpeechText.cleanStructured("Intro line.\n\n## First\nOne. Two.\n\n## Second\n- Three\n- Four")
+check("heading-free text", sectioned.text, "Intro line.\n\nFirst.\nOne. Two.\n\nSecond.\nThree.\nFour.")
+let secSentences = SentenceSplitter.split(sectioned.text)
+check("sections by heading", Sections.starts(text: sectioned.text, headingOffsets: sectioned.headingOffsets, sentences: secSentences) == [0, 1, 4])
+let blocks = SpeechText.cleanStructured("Para one. Still one.\n\nPara two.\n\n- a\n- b")
+let blockSentences = SentenceSplitter.split(blocks.text)
+check("sections by block", Sections.starts(text: blocks.text, headingOffsets: blocks.headingOffsets, sentences: blockSentences) == [0, 2, 3])
+
 // MARK: sessions
 
 check("listen tag", SessionRules.wantsListen("fix the build #listen"))
