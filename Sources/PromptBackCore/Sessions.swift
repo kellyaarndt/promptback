@@ -91,6 +91,8 @@ public enum SessionRules {
         if var p = prompt {
             p = p.replacingOccurrences(of: #"<pasted_content[^>]*>[\s\S]*?</pasted_content[^>]*>"#, with: "", options: .regularExpression)
             p = p.replacingOccurrences(of: #"(^|\s)#listen\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
+            p = p.replacingOccurrences(of: #"[ \t]+([,.;:!?])"#, with: "$1", options: .regularExpression)
+            p = p.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
             let first = p.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
             if !first.isEmpty { return first.count > 60 ? String(first.prefix(57)) + "..." : first }
         }
