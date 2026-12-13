@@ -3,7 +3,7 @@ import SwiftUI
 
 enum PromptBackDesign {
     // Median sRGB samples from the approved charcoal tile and cream mark.
-    private static let charcoalHex: UInt32 = 0x353531
+    private static let charcoalHex: UInt32 = 0x272724 // darkened from the icon's #353531 for contrast
     private static let creamHex: UInt32 = 0xFDF0DC
     static let charcoal = sRGB(charcoalHex)
     static let cream = sRGB(creamHex)
@@ -12,15 +12,15 @@ enum PromptBackDesign {
     // and white). Light mode is cream with warm white cards and charcoal ink; dark mode is
     // charcoal with cream ink. The hub's hero card is charcoal with cream text in both.
     static let canvas = color(creamHex, charcoalHex)
-    static let surface = color(0xFFFAF2, 0x2B2B28)
-    static let inset = color(0xEFE2CE, 0x42423C)
+    static let surface = color(0xFFFAF2, 0x1E1E1C)
+    static let inset = color(0xEFE2CE, 0x37372F)
     static let text = Color(nsColor: readingInk)
     static let muted = Color(nsColor: readingMuted)
-    static let border = color(0xDACBB4, 0x57564E)
+    static let border = color(0xDACBB4, 0x48473F)
     static let action = color(charcoalHex, creamHex)
     static let onAction = color(creamHex, charcoalHex)
     static let accent = color(charcoalHex, creamHex)
-    static let accentSoft = color(0xEFE2CE, 0x42423C)
+    static let accentSoft = color(0xEFE2CE, 0x37372F)
     static let heroFill = Color(nsColor: charcoal)
     static let heroInk = Color(nsColor: cream)
     static let success = color(0x345A48, 0xAED0B8)
