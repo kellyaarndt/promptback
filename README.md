@@ -53,7 +53,7 @@ git clone https://github.com/kellyaarndt/promptback.git
 cd promptback && scripts/build-app.sh --install
 ```
 
-This builds `PromptBack.app`, copies it to `/Applications` (or `~/Applications` if you can't write there) and opens it. PromptBack adds itself to your login items the first time it runs; turn that off in Settings > Sessions. Its logo appears in the menu bar. Look for the speaker icon in your menu bar.
+This builds `PromptBack.app`, copies it to `/Applications` (or `~/Applications` if you can't write there) and opens it. PromptBack adds itself to your login items the first time it runs; turn that off in Settings > Sessions. Look for the PromptBack logo in your menu bar.
 
 ### Grant Accessibility permission
 
