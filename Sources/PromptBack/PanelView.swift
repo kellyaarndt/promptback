@@ -107,7 +107,12 @@ struct PanelView: View {
                                        onPlay: { controller.playSession(id: s.id, bringForward: true) },
                                        onOpen: { SystemBridge.open(s) },
                                        onWatch: { store.setWatched(s.id, !s.watched) },
-                                       onRemove: { store.remove(s.id); player.removeFromQueue(sessionId: s.id) })
+                                       onRemove: {
+                                           if player.current?.sessionId == s.id { player.stop() }
+                                           store.remove(s.id)
+                                           player.removeFromQueue(sessionId: s.id)
+                                           controller.notifier.clear(s.id)
+                                       })
                         }
                     }
                 }
@@ -194,11 +199,12 @@ struct SessionRow: View {
                 .help(session.watched ? "Marked: dings when done" : "Mark to ding when done")
             Button(action: onOpen) { Image(systemName: "arrow.up.forward.app") }.help("Open in \(session.host.label)")
             Button(action: onPlay) { Image(systemName: "play.fill") }.disabled(session.lastReply == nil).help("Play and open")
+            Button(action: onRemove) { Image(systemName: "archivebox") }.help("Archive: remove from this list")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 14).padding(.vertical, 6)
         .background(isCurrent ? Color.accentColor.opacity(0.12) : Color.clear)
-        .contextMenu { Button("Remove from list", action: onRemove) }
+        .contextMenu { Button("Archive", action: onRemove) }
     }
 
     private var detail: String {
