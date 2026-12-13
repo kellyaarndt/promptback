@@ -7,6 +7,7 @@ import Network
 ///   POST /hook   body: Claude Code hook JSON; headers X-PB-* carry the hook's environment
 ///   POST /speak  body: {"text": "...", "title": "..."} for any other source
 ///   POST /control body: {"action": "nextSection"}, any ShortcutAction name
+///   POST /open    body: {"page": "sessions"}, opens the hub on that page
 ///   GET  /health
 final class LocalServer {
     struct Request {

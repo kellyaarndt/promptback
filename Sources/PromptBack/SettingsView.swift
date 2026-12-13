@@ -100,142 +100,158 @@ final class ShortcutRecorder: ObservableObject {
     }
 }
 
-// MARK: settings window
+// MARK: hub pages: Shortcuts, Voice, Settings
 
-struct SettingsView: View {
-    @ObservedObject var controller: AppController
-    @ObservedObject var settings: Settings
-    @ObservedObject var shortcuts: ShortcutStore = .shared
-    @StateObject private var recorder = ShortcutRecorder()
-    @ObservedObject private var loginItem = LoginItem.shared
+/// Shared look for the hub's pages: a section title with an optional line under it.
+struct HubSection<Content: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Design.Space.xLarge) {
-                HStack(spacing: Design.Space.small) {
-                    PromptBackBrandMark()
-                    Text("Settings").font(Design.display)
-                }
-                .accessibilityAddTraits(.isHeader)
-
-                section("Appearance") {
-                    card {
-                        Picker("Appearance", selection: $settings.theme) {
-                            ForEach(Theme.allCases) { Text($0.title).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .accessibilityLabel("Appearance")
-                        .frame(maxWidth: 360)
-                    }
-                }
-
-                section("Shortcuts") {
-                    ForEach(ShortcutAction.allCases) { action in
-                        ShortcutRow(action: action, shortcuts: shortcuts.shortcuts(for: action), recorder: recorder)
-                    }
-                    if let msg = recorder.message {
-                        PromptBackNotice(symbol: "keyboard", title: "Shortcut update",
-                                         detail: msg, tone: Design.attention) { EmptyView() }
-                    }
-                    HStack {
-                        Text("Tapping a modifier on its own needs Accessibility permission. Key combinations work in every app.")
-                            .font(Design.detail).foregroundStyle(Design.muted)
-                        Spacer()
-                        Button("Reset to defaults") { recorder.cancel(); shortcuts.resetToDefaults() }
-                    }
-                }
-
-                section("Voice", subtitle: "Natural voices run on this Mac with Kokoro.") {
-                    card {
-                        if controller.kokoroVoices.isEmpty {
-                            Text("Download natural voices from the playback panel to choose a voice.")
-                                .foregroundStyle(Design.muted)
-                        } else {
-                            HStack {
-                                Picker("Voice", selection: $settings.voiceId) {
-                                    ForEach(controller.kokoroVoices.sorted(by: kokoroOrder), id: \.self) { v in
-                                        Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
-                                    }
-                                }
-                                .frame(maxWidth: 320)
-                                .onChange(of: settings.voiceId) { _, id in
-                                    controller.player.resetVoiceFallback()
-                                    controller.player.kokoro.warmUp(voiceId: id)
-                                    controller.player.settingsChanged()
-                                }
-                                Button("Sample") { controller.player.sampleVoice() }
-                            }
-                        }
-                        HStack {
-                            Text("Speed")
-                            Slider(value: $settings.speed, in: 1.0...2.0, step: 0.1) { editing in
-                                if !editing { controller.player.settingsChanged() }
-                            }
-                            .frame(maxWidth: 260)
-                            .accessibilityLabel("Playback speed")
-                            Text(String(format: "%.1fx", settings.speed)).monospacedDigit()
-                        }
-                    }
-                }
-
-                section("Sessions", subtitle: "When PromptBack dings and what Play does.") {
-                    card {
-                        Toggle("Open PromptBack when I log in", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) }))
-                        if loginItem.needsApproval {
-                            HStack {
-                                Text("macOS needs your OK in Login Items.").font(.callout).foregroundStyle(.orange)
-                                Button("Open Login Items") { loginItem.openLoginItemsSettings() }
-                            }
-                        }
-                        if let err = loginItem.error { Text(err).font(.callout).foregroundStyle(.red) }
-                        Toggle("Mark every new session to ding", isOn: $settings.watchAllNew)
-                        Toggle("Play a ding sound", isOn: $settings.playDing)
-                        Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
-                        Toggle("Pause when the microphone turns on or right Command is pressed", isOn: $settings.pauseOnMic)
-                    }
-                }
-
-                HStack {
-                    Spacer()
-                    Button("Quit PromptBack") { NSApp.terminate(nil) }
-                }
-            }
-            .padding(Design.Space.xxLarge)
-            .frame(maxWidth: 760)
-        }
-        .frame(minWidth: 640, minHeight: 560)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Design.canvas)
-        .foregroundStyle(Design.text)
-        .tint(Design.action)
-        .font(Design.body)
-        .onDisappear { recorder.cancel() }
-    }
-
-    private func section<Content: View>(_ title: String, subtitle: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Design.Space.medium) {
             VStack(alignment: .leading, spacing: Design.Space.xSmall) {
                 Text(title).font(Design.section).accessibilityAddTraits(.isHeader)
-                if let subtitle {
-                    Text(subtitle).font(Design.detail).foregroundStyle(Design.muted)
-                }
+                if let subtitle { Text(subtitle).font(Design.detail).foregroundStyle(Design.muted) }
             }
             content()
         }
     }
+}
 
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+struct HubCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Design.Space.medium) { content() }
             .padding(Design.Space.large)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(PromptBackCard(fill: Design.surface))
     }
+}
+
+struct ShortcutsPage: View {
+    @ObservedObject var shortcuts: ShortcutStore = .shared
+    @StateObject private var recorder = ShortcutRecorder()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Design.Space.medium) {
+            Text("Choose your preferred shortcuts for PromptBack.").foregroundStyle(Design.muted)
+            ForEach(ShortcutAction.allCases) { action in
+                ShortcutRow(action: action, shortcuts: shortcuts.shortcuts(for: action), recorder: recorder)
+            }
+            if let msg = recorder.message {
+                PromptBackNotice(symbol: "keyboard", title: "Shortcut update", detail: msg, tone: Design.attention) { EmptyView() }
+            }
+            HStack {
+                Text("Tapping a modifier on its own needs Accessibility permission. Key combinations work in every app.")
+                    .font(Design.detail).foregroundStyle(Design.muted)
+                Spacer()
+                Button("Reset to defaults") { recorder.cancel(); shortcuts.resetToDefaults() }
+            }
+        }
+        .onDisappear { recorder.cancel() }
+    }
+}
+
+struct VoicePage: View {
+    @ObservedObject var controller: AppController
+    @ObservedObject var settings: Settings
+    @ObservedObject var models: KokoroModelStore = .shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Design.Space.xLarge) {
+            HubSection(title: "Voice", subtitle: "Natural voices run on this Mac with Kokoro. Nothing you hear leaves your computer.") {
+                HubCard {
+                    if controller.kokoroVoices.isEmpty {
+                        Text(models.state == .missing
+                             ? "Download the natural voices (\(KokoroModelStore.downloadSizeText), once) to choose one. Until then a Mac voice reads."
+                             : "Voices appear here once the download finishes.")
+                            .foregroundStyle(Design.muted)
+                        if models.state == .missing { Button("Download voices") { models.download() } }
+                        if case .downloading(let f) = models.state { ProgressView(value: f) }
+                    } else {
+                        HStack {
+                            Picker("Voice", selection: $settings.voiceId) {
+                                ForEach(controller.kokoroVoices.sorted(by: Self.kokoroOrder), id: \.self) { v in
+                                    Text(KokoroEngine.displayName(v)).tag(KokoroEngine.voicePrefix + v)
+                                }
+                            }
+                            .frame(maxWidth: 320)
+                            .onChange(of: settings.voiceId) { _, id in
+                                controller.player.resetVoiceFallback()
+                                controller.player.kokoro.warmUp(voiceId: id)
+                                controller.player.settingsChanged()
+                            }
+                            Button("Sample") { controller.player.sampleVoice() }
+                        }
+                    }
+                }
+            }
+            HubSection(title: "Speed", subtitle: "From 1x to 2x. Changes apply from the next sentence.") {
+                HubCard {
+                    HStack {
+                        Slider(value: $settings.speed, in: 1.0...2.0, step: 0.1) { editing in
+                            if !editing { controller.player.settingsChanged() }
+                        }
+                        .frame(maxWidth: 320)
+                        .accessibilityLabel("Playback speed")
+                        Text(String(format: "%.1fx", settings.speed)).monospacedDigit()
+                    }
+                }
+            }
+        }
+    }
 
     /// British voices first, then American; women before men within each.
-    private func kokoroOrder(_ a: String, _ b: String) -> Bool {
+    static func kokoroOrder(_ a: String, _ b: String) -> Bool {
         func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
         return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
+    }
+}
+
+struct GeneralSettingsPage: View {
+    @ObservedObject var settings: Settings
+    @ObservedObject private var loginItem = LoginItem.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Design.Space.xLarge) {
+            HubSection(title: "Appearance", subtitle: "Match your Mac, or always use light or dark.") {
+                HubCard {
+                    Picker("Theme", selection: $settings.theme) {
+                        ForEach(Theme.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel("Theme")
+                    .frame(maxWidth: 360)
+                }
+            }
+            HubSection(title: "Sessions", subtitle: "When PromptBack dings and what Play does.") {
+                HubCard {
+                    Toggle("Mark every new session to ding", isOn: $settings.watchAllNew)
+                    Toggle("Play a ding sound", isOn: $settings.playDing)
+                    Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
+                    Toggle("Pause when the microphone turns on or right Command is pressed", isOn: $settings.pauseOnMic)
+                }
+            }
+            HubSection(title: "Startup") {
+                HubCard {
+                    Toggle("Open PromptBack when I log in", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.set($0) }))
+                    if loginItem.needsApproval {
+                        HStack {
+                            Text("macOS needs your OK in Login Items.").font(Design.detail).foregroundStyle(Design.attention)
+                            Button("Open Login Items") { loginItem.openLoginItemsSettings() }
+                        }
+                    }
+                    if let err = loginItem.error { Text(err).font(Design.detail).foregroundStyle(Design.danger) }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Quit PromptBack") { NSApp.terminate(nil) }
+            }
+        }
     }
 }
 

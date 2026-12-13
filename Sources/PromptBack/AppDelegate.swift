@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 import Combine
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let controller = AppController()
     private var statusItem: NSStatusItem!
     private var panel: NSPanel!
-    private var settingsWindow: NSWindow?
+    private var hubWindow: NSWindow?
+    private let hubNav = HubNavigation()
     private var cancellables = Set<AnyCancellable>()
     private var openedAtLogin = false
 
@@ -24,13 +25,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self = self else { return }
             self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
         }
-        controller.openSettings = { [weak self] in self?.showSettings() }
+        controller.openSettings = { [weak self] in self?.showHub(.settings) }
+        controller.openHub = { [weak self] in self?.showHub(.home) }
+        controller.openHubPage = { [weak self] page in self?.showHub(page) }
         controller.start()
         _ = LoginItem.shared // registers as a login item the first time
 
-        // Opened by hand (Finder, Spotlight, Dock): show the panel so it's clear PromptBack is
-        // running. Started as a login item: stay quietly in the menu bar.
-        if !openedAtLogin { showPanel() }
+        // Opened by hand (Finder, Spotlight, Dock): show the hub. Started as a login item: stay
+        // quietly in the menu bar.
+        if !openedAtLogin { showHub(.home) }
 
         // Menu-bar icon reflects playback and the queue.
         controller.player.$state.combineLatest(controller.player.$queue)
@@ -69,7 +72,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func statusClicked() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            menu.addItem(withTitle: "Show PromptBack", action: #selector(showPanelAction), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Open PromptBack", action: #selector(showHubAction), keyEquivalent: "").target = self
+            menu.addItem(withTitle: "Show player", action: #selector(showPanelAction), keyEquivalent: "").target = self
             menu.addItem(withTitle: "Play / pause", action: #selector(playPause), keyEquivalent: "").target = self
             menu.addItem(withTitle: "Settings...", action: #selector(showSettingsAction), keyEquivalent: ",").target = self
             menu.addItem(.separator())
@@ -83,27 +87,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
-    @objc private func showSettingsAction() { showSettings() }
+    @objc private func showSettingsAction() { showHub(.settings) }
+    @objc private func showHubAction() { showHub(.home) }
 
-    private func showSettings() {
-        if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 760),
-                             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-            w.title = "PromptBack Settings"
+    /// The main window, laid out like Wispr Flow's hub. PromptBack shows a Dock icon only
+    /// while it's open, and goes back to living in the menu bar when it closes.
+    private func showHub(_ page: HubPage) {
+        hubNav.page = page
+        if hubWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                             backing: .buffered, defer: false)
+            w.title = "PromptBack"
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: SettingsView(controller: controller, settings: controller.settings))
-            w.center()
-            w.setFrameAutosaveName("PromptBackSettings")
-            settingsWindow = w
+            w.delegate = self
+            w.contentView = NSHostingView(rootView: HubView(controller: controller, player: controller.player,
+                                                           store: controller.store, settings: controller.settings, nav: hubNav))
+            w.setFrameAutosaveName("PromptBackHub")
+            if !w.setFrameUsingName("PromptBackHub") { w.center() }
+            hubWindow = w
         }
-        NSApp.activate(ignoringOtherApps: true) // menu-bar apps must activate to take key presses
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        hubWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === hubWindow else { return }
+        NSApp.setActivationPolicy(.accessory)
     }
 
     /// Opening PromptBack again while it's running (from Applications, Spotlight or the Dock)
-    /// shows the panel. Menu-bar apps have no window to bring back by default.
+    /// shows the hub.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showPanel()
+        showHub(.home)
         return false
     }
 
@@ -114,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        ListeningStats.shared.flush()
         controller.player.kokoro.shutdown()
     }
     @objc private func playPause() { controller.hotkeyTap() }

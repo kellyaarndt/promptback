@@ -22,6 +22,8 @@ final class AppController: ObservableObject {
     var showPanel: (() -> Void)?
     var togglePanel: (() -> Void)?
     var openSettings: (() -> Void)?
+    var openHub: (() -> Void)?
+    var openHubPage: ((HubPage) -> Void)?
 
     init() {
         player.store = store
@@ -63,6 +65,10 @@ final class AppController: ObservableObject {
         // Drop sessions archived or deleted in Claude Code.
         store.reconcile()
         Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.store.reconcile() }
+        // Listening time for the hub's stats.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            if self?.player.state == .playing { ListeningStats.shared.listened(seconds: 1) }
+        }
 
         // Accessibility can be granted while the app runs; re-check now and then.
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -91,6 +97,13 @@ final class AppController: ObservableObject {
             struct Speak: Decodable { let text: String; let title: String? }
             guard let s = try? JSONDecoder().decode(Speak.self, from: req.body) else { return 400 }
             readText(s.text, title: s.title ?? "Text", source: "Sent to PromptBack")
+            return 200
+        case ("POST", "/open"):
+            // {"page": "home" | "sessions" | "shortcuts" | "voice" | "settings"}
+            struct Open: Decodable { let page: String }
+            guard let o = try? JSONDecoder().decode(Open.self, from: req.body),
+                  let page = HubPage(rawValue: o.page) else { return 400 }
+            openHubPage?(page)
             return 200
         case ("POST", "/control"):
             // {"action": "playPause" | "stop" | "nextSection" | ...}, the ShortcutAction names.

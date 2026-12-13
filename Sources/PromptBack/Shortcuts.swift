@@ -31,7 +31,7 @@ enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .nextSentence: return "Skips ahead one sentence"
         case .previousSentence: return "Goes back one sentence"
         case .togglePanel: return "Opens or hides the PromptBack panel"
-        case .openSettings: return "Opens this window"
+        case .openSettings: return "Opens PromptBack's settings page"
         }
     }
 }

@@ -33,14 +33,15 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
-| Show or hide the panel | Click the PromptBack logo in the menu bar, or open PromptBack from Applications |
-| Light or dark | Settings > Appearance: Match my Mac (default), Light or Dark |
+| Show or hide the player | Click the PromptBack logo in the menu bar |
+| Open the hub | Open PromptBack from Applications, or right-click the menu bar logo > Open PromptBack. Home shows what's playing, your listening stats and unheard replies; the sidebar has Sessions, Shortcuts, Voice and Settings |
+| Light or dark | Settings > Appearance: Follow system (default), Light or Dark |
 
 When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.
 
-**Change the shortcuts** in Settings (the gear in the panel, or Settings... in the menu bar icon's right-click menu). Every action, including next and previous section or sentence, read highlighted text, show the panel and open Settings, can have up to two shortcuts: a modifier key tapped once or twice (like right Option), or a key combination (like ⌃⌘P). Key combinations work in every app; modifier taps need Accessibility permission.
+**Change the shortcuts** on the hub's Shortcuts page (the gear in the player opens the hub). Every action, including next and previous section or sentence, read highlighted text, show the panel and open Settings, can have up to two shortcuts: a modifier key tapped once or twice (like right Option), or a key combination (like ⌃⌘P). Key combinations work in every app; modifier taps need Accessibility permission.
 
-**Control PromptBack from other tools** (Raycast, a Stream Deck, scripts) with `POST http://127.0.0.1:47823/control` and a body like `{"action": "nextSection"}`, sending the token header from `~/Library/Application Support/PromptBack/token.header`. Action names: `playPause`, `stop`, `readSelection`, `nextSection`, `previousSection`, `nextSentence`, `previousSentence`, `togglePanel`, `openSettings`.
+**Control PromptBack from other tools** (Raycast, a Stream Deck, scripts) with `POST http://127.0.0.1:47823/control` and a body like `{"action": "nextSection"}`, sending the token header from `~/Library/Application Support/PromptBack/token.header`. Action names: `playPause`, `stop`, `readSelection`, `nextSection`, `previousSection`, `nextSentence`, `previousSentence`, `togglePanel`, `openSettings`. `POST /open` with `{"page": "sessions"}` opens the hub on a page (`home`, `sessions`, `shortcuts`, `voice`, `settings`).
 
 ## Install (from source)
 

@@ -191,6 +191,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
 
     func speechDidFinishAll() {
         if let sid = current?.sessionId { store?.markHeard(sid) }
+        if current != nil { ListeningStats.shared.replyFinished() }
         state = .idle
         wordRange = nil
         // Queued replies continue automatically but don't pull focus from the app you're in.
