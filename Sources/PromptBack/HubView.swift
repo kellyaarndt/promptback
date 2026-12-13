@@ -223,8 +223,8 @@ struct NowPlayingCard: View {
                     Button("Open player") { controller.showPanel?() }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Color.white, in: Capsule())
-                        .foregroundStyle(Design.softBlack)
+                        .background(Design.heroInk, in: Capsule())
+                        .foregroundStyle(Design.heroFill)
                 }
             } else {
                 Text("Listen to your AI replies").font(.system(size: 28, weight: .regular, design: .serif))
@@ -235,17 +235,17 @@ struct NowPlayingCard: View {
                     Button("Open player") { controller.showPanel?() }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Color.white, in: Capsule())
-                        .foregroundStyle(Design.softBlack)
+                        .background(Design.heroInk, in: Capsule())
+                        .foregroundStyle(Design.heroFill)
                 }
             }
         }
         .padding(28)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(Color.white)
-        // Black in both themes, like Wispr Flow's hero card; a hairline keeps it distinct in dark.
-        .background(Design.softBlack, in: RoundedRectangle(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.08)).allowsHitTesting(false) }
+        .foregroundStyle(Design.heroInk)
+        // Charcoal in both themes, like Wispr Flow's dark hero card; a hairline keeps it distinct in dark.
+        .background(Design.heroFill, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Design.heroInk.opacity(0.08)).allowsHitTesting(false) }
     }
 
     private var shortcutHint: String {
@@ -259,8 +259,8 @@ struct NowPlayingCard: View {
             Image(systemName: symbol)
                 .font(.system(size: big ? 16 : 13, weight: .semibold))
                 .frame(width: big ? 44 : 34, height: big ? 44 : 34)
-                .background(Color.white.opacity(big ? 1 : 0.14), in: Circle())
-                .foregroundStyle(big ? Design.softBlack : Color.white)
+                .background(Design.heroInk.opacity(big ? 1 : 0.14), in: Circle())
+                .foregroundStyle(big ? Design.heroFill : Design.heroInk)
         }
         .buttonStyle(.plain)
         .help(title)

@@ -8,27 +8,28 @@ enum PromptBackDesign {
     static let charcoal = sRGB(charcoalHex)
     static let cream = sRGB(creamHex)
 
-    // Neutral black and white (2026-12-13, Kelly's preference over warm grays and cream), with a
-    // soft black (#1C1C1C) rather than pure black: white cards on a light neutral gray in light
-    // mode, charcoal surfaces with off-white text in dark. Highlights stay neutral gray.
-    static let softBlack = Color(nsColor: sRGB(0x1C1C1C))
-    static let canvas = color(0xF5F5F5, 0x181818)
-    static let surface = color(0xFFFFFF, 0x202020)
-    static let inset = color(0xEDEDED, 0x2B2B2B)
+    // Cream and charcoal, sampled from the app icon (restored 2026-12-13 after trying pure black
+    // and white). Light mode is cream with warm white cards and charcoal ink; dark mode is
+    // charcoal with cream ink. The hub's hero card is charcoal with cream text in both.
+    static let canvas = color(creamHex, charcoalHex)
+    static let surface = color(0xFFFAF2, 0x2B2B28)
+    static let inset = color(0xEFE2CE, 0x42423C)
     static let text = Color(nsColor: readingInk)
     static let muted = Color(nsColor: readingMuted)
-    static let border = color(0xE3E3E3, 0x343434)
-    static let action = color(0x1C1C1C, 0xF0F0F0)
-    static let onAction = color(0xFFFFFF, 0x1C1C1C)
-    static let accent = color(0x1C1C1C, 0xF0F0F0)
-    static let accentSoft = color(0xEDEDED, 0x2B2B2B)
-    static let success = color(0x1F6B4F, 0x7FD1B6)
-    static let attention = color(0x9A5B13, 0xF2C27C)
-    static let danger = color(0xB3261E, 0xFF9A92)
-    static let sentence = adaptive(0xEDEDED, 0x2E2E2E)
-    static let word = adaptive(0xCFCFCF, 0x505050)
-    static let readingInk = adaptive(0x1C1C1C, 0xF0F0F0)
-    static let readingMuted = adaptive(0x737373, 0x9E9E9E)
+    static let border = color(0xDACBB4, 0x57564E)
+    static let action = color(charcoalHex, creamHex)
+    static let onAction = color(creamHex, charcoalHex)
+    static let accent = color(charcoalHex, creamHex)
+    static let accentSoft = color(0xEFE2CE, 0x42423C)
+    static let heroFill = Color(nsColor: charcoal)
+    static let heroInk = Color(nsColor: cream)
+    static let success = color(0x345A48, 0xAED0B8)
+    static let attention = color(0x804813, 0xF5BD84)
+    static let danger = color(0x9A352F, 0xFFA79C)
+    static let sentence = adaptive(0xF1E4CE, 0x454137)
+    static let word = adaptive(0xE0C9A3, 0x696050)
+    static let readingInk = adaptive(charcoalHex, creamHex)
+    static let readingMuted = adaptive(0x5F584C, 0xD5C6AF)
 
     enum Space {
         static let xSmall: CGFloat = 4
