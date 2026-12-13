@@ -1,0 +1,160 @@
+import AppKit
+import PromptBackCore
+
+/// Wires sources, sessions, the player and the hotkey together.
+final class AppController: ObservableObject {
+    let settings = Settings.shared
+    let store = SessionStore()
+    let player = Player()
+    let notifier = Notifier()
+    let hotkeys = HotkeyMonitor()
+    let mic = MicMonitor()
+    private var server: LocalServer?
+
+    @Published var serverError: String?
+    @Published var accessibilityGranted = false
+
+    /// Shows the floating panel; set by the app delegate.
+    var showPanel: (() -> Void)?
+
+    init() {
+        player.store = store
+        store.onWatchedReply = { [weak self] s in self?.watchedReplyArrived(s) }
+        notifier.onPlay = { [weak self] id in self?.playSession(id: id, bringForward: true) }
+        hotkeys.onTap = { [weak self] in self?.hotkeyTap() }
+        hotkeys.onDoubleTap = { [weak self] in self?.player.stop() }
+        hotkeys.onRightCommand = { [weak self] in
+            guard let self = self, self.settings.pauseOnMic else { return }
+            self.player.pause()
+        }
+        mic.onMicStarted = { [weak self] in
+            guard let self = self, self.settings.pauseOnMic else { return }
+            self.player.pause()
+        }
+    }
+
+    func start() {
+        notifier.setUp()
+        accessibilityGranted = SystemBridge.ensureAccessibility(prompt: true)
+        hotkeys.start()
+        mic.start()
+        do {
+            let s = try LocalServer(port: settings.port, token: settings.token)
+            s.onRequest = { [weak self] req in self?.handle(req) ?? 500 }
+            s.start()
+            server = s
+        } catch {
+            serverError = "Couldn't listen on 127.0.0.1:\(settings.port): \(error.localizedDescription)"
+        }
+        // Accessibility can be granted while the app runs; re-check now and then.
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            let granted = SystemBridge.ensureAccessibility(prompt: false)
+            if granted != self.accessibilityGranted {
+                self.accessibilityGranted = granted
+                if granted { self.hotkeys.stop(); self.hotkeys.start() }
+            }
+        }
+    }
+
+    // MARK: sources
+
+    private func handle(_ req: LocalServer.Request) -> Int {
+        switch (req.method, req.path) {
+        case ("POST", "/hook"):
+            guard let payload = try? JSONDecoder().decode(HookPayload.self, from: req.body) else { return 400 }
+            let env = HookEnvelope(entrypoint: req.headers["x-pb-entrypoint"],
+                                   hostSessionId: req.headers["x-pb-host-session"],
+                                   termProgram: req.headers["x-pb-term"],
+                                   tty: req.headers["x-pb-tty"])
+            store.handle(payload, env)
+            return 200
+        case ("POST", "/speak"):
+            struct Speak: Decodable { let text: String; let title: String? }
+            guard let s = try? JSONDecoder().decode(Speak.self, from: req.body) else { return 400 }
+            readText(s.text, title: s.title ?? "Text", source: "Sent to PromptBack")
+            return 200
+        default:
+            return 404
+        }
+    }
+
+    private func watchedReplyArrived(_ s: TrackedSession) {
+        guard let reply = s.lastReply else { return }
+        let reading = Reading(sessionId: s.id, replyKey: s.replyKey, title: s.title, sourceLabel: s.host.label, markdown: reply)
+        player.enqueue(reading)
+        notifier.replyReady(s, ding: settings.playDing)
+        showPanel?()
+    }
+
+    // MARK: actions
+
+    func playSession(id: String, bringForward: Bool) {
+        guard let s = store.session(id), let reply = s.lastReply else { return }
+        let reading = Reading(sessionId: s.id, replyKey: s.replyKey, title: s.title, sourceLabel: s.host.label, markdown: reply)
+        let start = s.heard ? 0 : (s.resumeSentence ?? 0)
+        player.play(reading, from: start)
+        notifier.clear(s.id)
+        if bringForward && settings.openSessionOnPlay { SystemBridge.open(s) }
+    }
+
+    func readText(_ text: String, title: String, source: String) {
+        player.play(Reading(sessionId: nil, replyKey: nil, title: title, sourceLabel: source, markdown: text))
+    }
+
+    /// Play button and right Option tap. When idle it picks, in order: text you've
+    /// highlighted, the session in the app you're looking at, then the queue.
+    func hotkeyTap() {
+        switch player.state {
+        case .playing: player.pause()
+        case .paused: player.resume()
+        case .idle: smartPlay()
+        }
+    }
+
+    func smartPlay() {
+        let frontId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+        if frontId == Bundle.main.bundleIdentifier { return playFromQueueOrRecent() }
+
+        if let sel = SystemBridge.selectedTextViaAX() {
+            return readText(sel, title: "Selection", source: appName())
+        }
+        if let s = sessionInFrontApp(bundleId: frontId) {
+            return playSession(id: s.id, bringForward: false)
+        }
+        SystemBridge.selectedTextViaClipboard { [weak self] text in
+            guard let self = self else { return }
+            if let t = text { self.readText(t, title: "Selection", source: self.appName()) }
+            else { self.playFromQueueOrRecent() }
+        }
+    }
+
+    func playFromQueueOrRecent() {
+        if let r = player.playNextInQueue() {
+            if let sid = r.sessionId, let s = store.session(sid), settings.openSessionOnPlay { SystemBridge.open(s) }
+            return
+        }
+        if let s = store.sessions.first(where: { !$0.heard && $0.lastReply != nil }) ?? store.sessions.first(where: { $0.lastReply != nil }) {
+            playSession(id: s.id, bringForward: false)
+        }
+    }
+
+    /// Best guess at which session the front window shows: a window title that contains the
+    /// session's title or folder name wins, else the most recent session in that app.
+    private func sessionInFrontApp(bundleId: String) -> TrackedSession? {
+        let candidates = store.sessions.filter { $0.lastReply != nil && $0.host.bundleIds.contains(bundleId) }
+        guard !candidates.isEmpty else { return nil }
+        if let title = SystemBridge.frontWindowTitle()?.lowercased(), !title.isEmpty {
+            if let hit = candidates.first(where: { title.contains($0.title.lowercased()) }) { return hit }
+            if let hit = candidates.first(where: { c in
+                guard let folder = (c.cwd as NSString?)?.lastPathComponent.lowercased(), folder.count > 2 else { return false }
+                return title.contains(folder)
+            }) { return hit }
+        }
+        return candidates.first
+    }
+
+    private func appName() -> String {
+        NSWorkspace.shared.frontmostApplication?.localizedName ?? "Selection"
+    }
+}

@@ -1,0 +1,90 @@
+import Foundation
+import PromptBackCore
+
+// Run with: swift run promptback-selftest
+// Plain assertions so the checks run with only the Command Line Tools installed.
+
+var failures = 0
+var passes = 0
+
+func check(_ name: String, _ actual: String, _ expected: String) {
+    if actual == expected { passes += 1; return }
+    failures += 1
+    print("FAIL \(name)\n  expected: \(expected.debugDescription)\n  actual:   \(actual.debugDescription)")
+}
+
+func check(_ name: String, _ condition: Bool) {
+    if condition { passes += 1; return }
+    failures += 1
+    print("FAIL \(name)")
+}
+
+// MARK: text cleanup
+
+check("bold and inline code",
+      SpeechText.clean("Run **this** with `npm test` now."),
+      "Run this with npm test now.")
+
+check("links keep their text, URLs drop",
+      SpeechText.clean("See [the docs](https://example.com/a) or https://example.com/b for more."),
+      "See the docs or for more.")
+
+check("headings and bullets get full stops",
+      SpeechText.clean("## Next steps\n- Ship the build\n- Tell the team"),
+      "Next steps.\nShip the build.\nTell the team.")
+
+check("numbered list",
+      SpeechText.clean("1. First thing\n2) Second thing!"),
+      "First thing.\nSecond thing!")
+
+check("code block skipped",
+      SpeechText.clean("Before.\n\n```swift\nlet x = 1\n```\n\nAfter."),
+      "Before.\n\nCode block skipped.\n\nAfter.")
+
+check("table summarized",
+      SpeechText.clean("| Voice | Cost |\n|---|---|\n| Serena | Free |\n| Ava | Free |"),
+      "Table with 2 rows. Columns: Voice, Cost.")
+
+check("arrows read as to",
+      SpeechText.clean("Signal → insight → action"),
+      "Signal to insight to action")
+
+check("snake_case is not italic",
+      SpeechText.clean("The field last_assistant_message is set."),
+      "The field last_assistant_message is set.")
+
+check("horizontal rule and quote",
+      SpeechText.clean("> Quoted line\n\n---\n\nDone."),
+      "Quoted line\n\nDone.")
+
+// MARK: sentences
+
+let text = "First sentence. Second one!\nA bullet line."
+let sentences = SentenceSplitter.split(text)
+check("sentence count", sentences.count == 3)
+if sentences.count == 3 {
+    check("sentence 2 text", sentences[1].text, "Second one!")
+    check("sentence 3 range", (text as NSString).substring(with: sentences[2].range), "A bullet line.")
+}
+check("index containing", SentenceSplitter.index(containing: 20, in: sentences) == 1)
+
+// MARK: sessions
+
+check("listen tag", SessionRules.wantsListen("fix the build #listen"))
+check("no listen tag", !SessionRules.wantsListen("use #listener pattern"))
+check("title from prompt", SessionRules.title(sessionTitle: nil, prompt: "Refactor the auth flow #listen\nmore", cwd: "/x/y"), "Refactor the auth flow")
+check("title from cwd", SessionRules.title(sessionTitle: nil, prompt: nil, cwd: "/Users/a/Projects/promptback"), "promptback")
+check("host desktop", SessionHost.from(entrypoint: "claude-desktop", termProgram: nil) == .claudeDesktop)
+check("host vscode terminal", SessionHost.from(entrypoint: "cli", termProgram: "vscode") == .vscode)
+check("host terminal", SessionHost.from(entrypoint: "cli", termProgram: "Apple_Terminal") == .terminal)
+
+let stopJSON = #"{"session_id":"abc","hook_event_name":"Stop","cwd":"/tmp","stop_hook_active":false,"last_assistant_message":"Done. **All** good."}"#
+if let p = try? JSONDecoder().decode(HookPayload.self, from: Data(stopJSON.utf8)) {
+    check("payload event", p.hookEventName, "Stop")
+    check("payload reply", p.lastAssistantMessage ?? "", "Done. **All** good.")
+} else {
+    check("payload decodes", false)
+}
+
+print("\(passes) passed, \(failures) failed")
+exit(failures == 0 ? 0 : 1)

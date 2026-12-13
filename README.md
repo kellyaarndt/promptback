@@ -1,0 +1,99 @@
+# PromptBack
+
+PromptBack reads AI replies aloud on your Mac, so you can listen instead of reading.
+
+When a Claude Code session you've marked finishes, PromptBack dings. One tap of the right Option key plays the reply's final answer, skipping Claude's step-by-step narration, and brings that session to the front. The reply shows in a floating panel with the current sentence and word highlighted, so you can read along. Audio keeps playing while you work in other apps.
+
+It uses Apple's built-in voices, so it's free, works offline, and your text never leaves your Mac.
+
+> Status: early MVP (v0.1). Claude Code sources work today: the Claude desktop app's Code tab, VS Code and Terminal. claude.ai in Chrome, ChatGPT and Gemini are specced in [ARCHITECTURE.md](ARCHITECTURE.md) but not built yet.
+
+## What it does
+
+- **Watches your Claude Code sessions**, including several at once, through Claude Code's hooks.
+- **Dings when a marked session finishes.** Mark a session with the bell in the panel, or add `#listen` anywhere in your prompt. Finished replies queue up in order.
+- **Plays the final answer only.** Claude Code hands over just its final message, and PromptBack strips markdown, skips code blocks, drops URLs and summarizes tables before speaking.
+- **Read-along highlighting.** The sentence being read is shaded and the current word is brighter. Click any sentence to jump there.
+- **Speed from 1x to 2x**, plus sentence skip back and forward.
+- **Reads any highlighted text.** Select text in any app and tap right Option.
+- **Remembers where you stopped** in each reply and resumes there.
+- **Pauses itself** when your microphone turns on (for example, when Wispr Flow starts dictating) or when you press right Command.
+
+## Controls
+
+| Action | How |
+|---|---|
+| Play or pause | Tap **right Option**, or the play button in the panel |
+| Stop | Double-tap **right Option** |
+| Read highlighted text | Select text in any app, then tap **right Option** |
+| Mark a session to ding | Bell icon in the panel, or put `#listen` in your prompt |
+| Jump to a sentence | Click it in the panel |
+| Show or hide the panel | Click the speaker icon in the menu bar |
+
+When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.
+
+## Install (from source)
+
+You need macOS 13 or later and the Xcode Command Line Tools (`xcode-select --install`). Full Xcode is not required.
+
+```bash
+git clone https://github.com/kellyaarndt/promptback.git
+```
+
+```bash
+cd promptback && scripts/build-app.sh --install
+```
+
+This builds `PromptBack.app`, copies it to `~/Applications` and opens it. Look for the speaker icon in your menu bar.
+
+### Grant Accessibility permission
+
+The right Option hotkey and reading highlighted text need it. When macOS asks, open **System Settings > Privacy & Security > Accessibility** and turn on PromptBack.
+
+Builds from source are signed "ad hoc", so macOS treats each rebuild as a new app. After rebuilding, remove PromptBack from the Accessibility list and add it again. To avoid that, sign with a stable identity, such as the free "Apple Development" certificate you get by signing in to Xcode with your Apple ID:
+
+```bash
+PROMPTBACK_SIGN_IDENTITY="Apple Development" scripts/build-app.sh --install
+```
+
+### Connect Claude Code
+
+Preview the change first. Your other hooks and settings are kept:
+
+```bash
+python3 scripts/install-hook.py --dry-run
+```
+
+Then install:
+
+```bash
+python3 scripts/install-hook.py
+```
+
+This adds a small hook to `~/.claude/settings.json` (after backing it up). The hook sends session events to PromptBack on `127.0.0.1` only, and does nothing if PromptBack isn't running. New Claude Code sessions pick it up; restart running ones. To remove it, run `python3 scripts/install-hook.py --remove`.
+
+## Voices
+
+PromptBack lists your Mac's English voices, best quality first. The good ones are free downloads: **System Settings > Accessibility > Spoken Content > System voice > Manage voices**. Restart PromptBack after downloading. See [docs/voices.md](docs/voices.md) for recommendations.
+
+## Privacy
+
+- Everything runs on your Mac. Apple's voices speak on-device.
+- The local server listens only on `127.0.0.1` and requires a random token stored in `~/Library/Application Support/PromptBack/` (readable only by you).
+- Session titles and the last reply of up to 40 recent sessions are kept in that folder so "unheard" and resume points survive restarts. Delete the folder to clear them.
+
+## Develop
+
+```bash
+swift build
+```
+
+```bash
+swift run promptback-selftest
+```
+
+Architecture, roadmap and the specs for other sources are in [ARCHITECTURE.md](ARCHITECTURE.md). Rules for AI coding agents working on this repo are in [CLAUDE.md](CLAUDE.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
