@@ -34,6 +34,7 @@ final class AppController: ObservableObject {
 
     init() {
         player.store = store
+        player.pruneQueue(knownSessions: Set(store.sessions.map(\.id)))
         followCurrent = player.$current.sink { [weak self] r in self?.selectedSessionId = r?.sessionId }
         store.onWatchedReply = { [weak self] s in self?.watchedReplyArrived(s) }
         store.onRemoved = { [weak self] ids in

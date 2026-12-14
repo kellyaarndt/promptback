@@ -8,6 +8,7 @@ struct Reading: Identifiable, Equatable {
     let replyKey: String?
     let title: String
     let sourceLabel: String
+    let markdown: String      // as received, so the queue can be saved and rebuilt
     let text: String          // cleaned text, also what the panel shows
     let sentences: [Sentence]
     let sectionStarts: [Int]  // sentence indices where sections begin
@@ -17,6 +18,7 @@ struct Reading: Identifiable, Equatable {
         self.replyKey = replyKey
         self.title = title
         self.sourceLabel = sourceLabel
+        self.markdown = markdown
         let cleaned = SpeechText.cleanStructured(markdown)
         self.text = cleaned.text
         self.sentences = SentenceSplitter.split(cleaned.text)
@@ -34,7 +36,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     @Published private(set) var current: Reading?
     @Published private(set) var sentenceIndex = 0
     @Published private(set) var wordRange: NSRange?
-    @Published private(set) var queue: [Reading] = []
+    @Published private(set) var queue: [Reading] = [] { didSet { saveQueue() } }
     /// Which of its session's replies is playing, when the session has more than one.
     @Published private(set) var replyPosition: (index: Int, count: Int)?
 
@@ -52,6 +54,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     private var voiceForEngine: String { usesKokoro ? settings.voiceId : (settings.voiceId.hasPrefix(KokoroEngine.voicePrefix) ? Settings.bestAppleVoice() : settings.voiceId) }
 
     init() {
+        queue = Self.loadQueue()
         apple.delegate = self
         kokoro.delegate = self
         kokoro.onFailure = { [weak self] message in self?.kokoroFailedWith(message) }
@@ -104,7 +107,41 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     }
 
     func removeQueued(_ id: UUID) { queue.removeAll { $0.id == id } }
+
+    // MARK: saved queue
+
+    /// The queue on disk, so replies waiting to play survive a restart. Each entry keeps
+    /// its reply text, since a session's newest reply can change while it waits.
+    private struct SavedReading: Codable {
+        let sessionId: String?
+        let replyKey: String?
+        let title: String
+        let sourceLabel: String
+        let markdown: String
+    }
+
+    private static let queueURL = Settings.supportDir.appendingPathComponent("queue.json")
+
+    private static func loadQueue() -> [Reading] {
+        guard let data = try? Data(contentsOf: queueURL),
+              let saved = try? JSONDecoder().decode([SavedReading].self, from: data) else { return [] }
+        return saved.map { Reading(sessionId: $0.sessionId, replyKey: $0.replyKey, title: $0.title,
+                                   sourceLabel: $0.sourceLabel, markdown: $0.markdown) }
+    }
+
+    private func saveQueue() {
+        let saved = queue.map { SavedReading(sessionId: $0.sessionId, replyKey: $0.replyKey, title: $0.title,
+                                             sourceLabel: $0.sourceLabel, markdown: $0.markdown) }
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        try? data.write(to: Self.queueURL, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.queueURL.path)
+    }
     func clearQueue() { queue.removeAll() }
+
+    /// Drops saved queue entries for sessions that are gone (archived while PromptBack was closed).
+    func pruneQueue(knownSessions: Set<String>) {
+        queue.removeAll { r in r.sessionId.map { !knownSessions.contains($0) } ?? false }
+    }
 
     /// Plays the next queued reading. Returns it so the caller can open its session.
     @discardableResult
