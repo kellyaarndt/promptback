@@ -110,6 +110,7 @@ The TL;DR under a session is written on your Mac by Apple's on-device model (the
 - Everything runs on your Mac. Kokoro (and the built-in fallback voice) speak on-device, inside PromptBack. The only network use is the one-time model download from Hugging Face and GitHub.
 - The local server listens only on `127.0.0.1` and requires a random token stored in `~/Library/Application Support/PromptBack/` (readable only by you).
 - Session titles and the last reply of up to 40 recent sessions are kept in that folder so "unheard" and resume points survive restarts. Delete the folder to clear them.
+- Summaries (up to 300) are kept in `summaries.json` in that folder. Earlier replies and prompts are read from Claude Code's own conversation files when you skip back or open a session's prompts; PromptBack doesn't copy them.
 
 ## Develop
 
