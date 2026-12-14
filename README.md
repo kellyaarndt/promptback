@@ -36,7 +36,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | PromptBack's volume | The speaker in the player, or Voice > Volume: 0 to 200% next to your music and other sounds. Above 100% the voice itself is made louder |
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Fold or unfold windows | ⌃⌥F (change it on the Shortcuts page). Folds whichever PromptBack windows are open into bars in the top-right corner, or opens them when they're all folded |
-| Fix how a word sounds | The speech-bubble button in the player: type "ElevenLabs as 11 Labs" and press Return. It's added to Voice > Pronunciation and the current sentence replays with it |
+| Fix how a word sounds | The speech-bubble button in the player or on its bar: type "ElevenLabs as 11 Labs" and press Return. It's added to Voice > Pronunciation and the current sentence replays with it |
 | Transcript or sessions longer | Drag the handle above Sessions in the open player: up for a longer sessions list, down for a longer transcript. Double-click it to reset |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |

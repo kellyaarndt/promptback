@@ -441,6 +441,7 @@ struct PlayerBar: View {
             }
             Spacer(minLength: Design.Space.xSmall)
             QueueMenu(player: player, compact: true)
+            PronunciationFixButton(player: player, openList: { controller.openHubPage?(.voice) })
             PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
                 player.previousSection()
             }.disabled(player.current == nil)
