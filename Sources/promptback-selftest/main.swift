@@ -108,5 +108,12 @@ if let p = try? JSONDecoder().decode(HookPayload.self, from: Data(stopJSON.utf8)
     check("payload decodes", false)
 }
 
+// MARK: pronunciation
+
+let words = [Pronunciation(word: "PromptBack", sayAs: "Prompt Back"), Pronunciation(word: "KelOS", sayAs: "Kell oh ess")]
+check("pronunciation swaps whole words", Pronunciation.apply(words, to: "KelOS runs promptback's tests."), "Kell oh ess runs Prompt Back's tests.")
+check("pronunciation skips longer words", Pronunciation.apply(words, to: "KelOSX and PromptBacker"), "KelOSX and PromptBacker")
+check("pronunciation ignores blanks", Pronunciation.apply([Pronunciation(word: " ", sayAs: "x")], to: "same"), "same")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -66,4 +66,9 @@ public final class KokoroVoices {
     public func synthesize(_ text: String, voice: String, speed: Float) throws -> [Float] {
         try model(forVoice: voice).synthesize(text: text, voice: voice, language: "en", speed: speed)
     }
+
+    /// The phonemes Kokoro will speak for `text` with `voice`'s accent, for checking pronunciation.
+    public func phonemes(_ text: String, voice: String) throws -> String {
+        try model(forVoice: voice).phonemizer.textToPhonemes(text)
+    }
 }

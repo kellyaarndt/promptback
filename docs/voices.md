@@ -11,6 +11,16 @@ Kokoro v1.0 is an open-weight voice model (Apache 2.0) that runs on your Mac. Pr
 
 Emma (British) is the default. Use Settings > Sample to compare.
 
+## Pronunciation
+
+Kokoro looks words up in a pronunciation dictionary and guesses the rest. Names and coined words it doesn't know, like "KelOS", can come out wrong. In Voice > Pronunciation, add the word and spell it the way it should sound ("Kell oh ess"); spaces split it into separate words ("Prompt Back"). Matching ignores capitals and takes whole words only. The reader still shows the original text. The list applies to Kokoro voices, not the Apple fallback.
+
+To see what Kokoro will say, `kokoro-bench` prints the phonemes for any text:
+
+```bash
+swift run -c release kokoro-bench "$HOME/Library/Application Support/PromptBack/kokoro-coreml" bm_daniel /tmp/out.wav "KelOS runs on PromptBack."
+```
+
 ## Fallback voice
 
 If Kokoro isn't set up or stops working, PromptBack reads with the best built-in Mac voice it finds (Apple's Premium voices, such as Serena, sound best) and shows a note in the panel. Apple voices aren't offered in the voice picker: they sound noticeably robotic next to Kokoro. To improve the fallback, download a Premium voice in System Settings > Accessibility > Spoken Content > System voice > Manage voices.

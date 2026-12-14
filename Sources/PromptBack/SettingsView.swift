@@ -188,6 +188,7 @@ struct VoicePage: View {
                     }
                 }
             }
+            PronunciationSection(player: controller.player)
             HubSection(title: "Speed", subtitle: "From 1x to 2x. Changes apply from the next sentence.") {
                 HubCard {
                     HStack {
@@ -207,6 +208,48 @@ struct VoicePage: View {
     static func kokoroOrder(_ a: String, _ b: String) -> Bool {
         func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
         return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
+    }
+}
+
+/// Words the voice gets wrong, each spelled the way it should sound.
+struct PronunciationSection: View {
+    let player: Player
+    @ObservedObject var store: PronunciationStore = .shared
+
+    var body: some View {
+        HubSection(title: "Pronunciation",
+                   subtitle: "Spell a word the way it should sound. Spaces split it into separate words, so KelOS can be Kell oh ess.") {
+            HubCard {
+                if store.entries.isEmpty {
+                    Text("No words yet.").foregroundStyle(Design.muted)
+                }
+                ForEach($store.entries) { $entry in
+                    HStack(spacing: Design.Space.small) {
+                        TextField("Word", text: $entry.word)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 180)
+                            .accessibilityLabel("Word")
+                        Image(systemName: "arrow.right").foregroundStyle(Design.muted).accessibilityHidden(true)
+                        TextField("Say it as", text: $entry.sayAs)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 260)
+                            .accessibilityLabel("Say it as")
+                        PromptBackIconButton(symbol: "speaker.wave.2", title: "Hear it") {
+                            player.sampleText(entry.sayAs)
+                        }
+                        .disabled(entry.sayAs.trimmingCharacters(in: .whitespaces).isEmpty)
+                        PromptBackIconButton(symbol: "trash", title: "Remove word") { store.remove(entry.id) }
+                    }
+                }
+                Button {
+                    store.add()
+                } label: {
+                    Label("Add word", systemImage: "plus")
+                }
+                Text("Capitals don't matter, and only whole words match, so \"KelOS's\" is fixed too. Changes apply from the next sentence.")
+                    .font(Design.detail).foregroundStyle(Design.muted)
+            }
+        }
     }
 }
 

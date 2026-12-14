@@ -170,6 +170,12 @@ final class Player: ObservableObject, SpeechEngineDelegate {
                       voiceId: voiceForEngine, speed: settings.speed)
     }
 
+    /// Reads a short piece of text with the current voice, for checking a pronunciation.
+    func sampleText(_ text: String) {
+        stop()
+        engine.sample(text, voiceId: voiceForEngine, speed: settings.speed)
+    }
+
     private func resumeIndex(for r: Reading) -> Int {
         guard let sid = r.sessionId, let s = store?.session(sid), s.replyKey == r.replyKey else { return 0 }
         return s.resumeSentence ?? 0

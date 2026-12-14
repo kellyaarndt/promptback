@@ -126,7 +126,8 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
         guard index < sentences.count else { return }
         for i in index..<min(index + lookahead, sentences.count) where !requested.contains(i) {
             requested.insert(i)
-            let gen = generation, text = sentences[i].text, voice = voice, speed = Float(speed)
+            let gen = generation, voice = voice, speed = Float(speed)
+            let text = PronunciationStore.shared.apply(sentences[i].text) // the screen keeps the original
             queue.async { [weak self] in
                 guard let self = self else { return }
                 guard self.isWanted(i, generation: gen) else {

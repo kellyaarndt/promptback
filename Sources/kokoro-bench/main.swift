@@ -28,6 +28,8 @@ let kokoro = try KokoroVoices(directory: URL(fileURLWithPath: args[1]))
 try kokoro.warmUp(voice: args[2])
 print(String(format: "load + warm-up: %.1fs, memory %.0f MB, %d voices", Date().timeIntervalSince(t0), memoryMB(), kokoro.voices.count))
 
+print("phonemes: \(try kokoro.phonemes(text, voice: args[2]))")
+
 let t1 = Date()
 let samples = try kokoro.synthesize(text, voice: args[2], speed: 1.0)
 let elapsed = Date().timeIntervalSince(t1)

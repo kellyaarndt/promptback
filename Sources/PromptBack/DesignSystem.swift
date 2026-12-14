@@ -122,17 +122,100 @@ struct PromptBackIconButton: View {
     let action: () -> Void
 
     @State private var hovered = false
+    @State private var anchor = HoverAnchor()
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            HoverLabel.shared.hide()
+            action()
+        } label: {
             Image(systemName: symbol)
                 .font(.system(size: kind == .primary ? 15 : 12, weight: .semibold))
                 .frame(width: size, height: size)
         }
         .buttonStyle(PromptBackButtonStyle(kind: kind == .quiet && hovered ? .secondary : kind))
-        .onHover { hovered = $0 }
-        .help(title)
+        .background(HoverAnchorView(anchor: anchor))
+        .onHover { inside in
+            hovered = inside
+            if inside { HoverLabel.shared.show(title, over: anchor.view) } else { HoverLabel.shared.hide(from: anchor.view) }
+        }
+        .onDisappear { HoverLabel.shared.hide(from: anchor.view) }
         .accessibilityLabel(title)
+    }
+}
+
+/// Holds the AppKit view behind an icon button, so its label can be placed on screen.
+final class HoverAnchor { weak var view: NSView? }
+
+private struct HoverAnchorView: NSViewRepresentable {
+    let anchor: HoverAnchor
+    func makeNSView(context: Context) -> NSView { let v = NSView(); anchor.view = v; return v }
+    func updateNSView(_ v: NSView, context: Context) { anchor.view = v }
+}
+
+/// A small dark label above the hovered icon button. macOS tooltips take about a second
+/// and don't show in the non-activating player panel, so this uses its own little window,
+/// which also keeps it from being clipped by a list's edge.
+final class HoverLabel {
+    static let shared = HoverLabel()
+    private var panel: NSPanel?
+    private weak var owner: NSView?
+    private var pending: DispatchWorkItem?
+
+    func show(_ text: String, over view: NSView?) {
+        guard let view else { return }
+        pending?.cancel()
+        owner = view
+        let work = DispatchWorkItem { [weak self, weak view] in
+            guard let self, let view, self.owner === view else { return }
+            self.present(text, over: view)
+        }
+        pending = work
+        // Moving straight from one button to the next swaps the label at once.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (panel?.isVisible == true ? 0 : 0.25), execute: work)
+    }
+
+    /// Hides the label; with `from`, only if that button still owns it.
+    func hide(from view: NSView? = nil) {
+        if let view, owner !== view { return }
+        pending?.cancel()
+        owner = nil
+        panel?.orderOut(nil)
+    }
+
+    private func present(_ text: String, over view: NSView) {
+        guard let window = view.window, window.isVisible else { return }
+        let host = NSHostingView(rootView:
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(PromptBackDesign.heroInk)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(PromptBackDesign.heroFill, in: RoundedRectangle(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(PromptBackDesign.border) } // edge on dark backgrounds
+                .fixedSize())
+        let size = host.fittingSize
+        let p = panel ?? makePanel()
+        p.contentView = host
+        let button = window.convertToScreen(view.convert(view.bounds, to: nil))
+        let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? button
+        var origin = NSPoint(x: button.midX - size.width / 2, y: button.maxY + 6)
+        if origin.y + size.height > screen.maxY { origin.y = button.minY - 6 - size.height } // no room above
+        origin.x = min(max(origin.x, screen.minX + 4), screen.maxX - size.width - 4)
+        p.setFrame(NSRect(origin: origin, size: size), display: true)
+        p.orderFrontRegardless()
+    }
+
+    private func makePanel() -> NSPanel {
+        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.ignoresMouseEvents = true
+        p.level = .popUpMenu
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        panel = p
+        return p
     }
 }
 
