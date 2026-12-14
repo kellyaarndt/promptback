@@ -178,5 +178,24 @@ check("listen check your Call Center", ListenCheck.reason("I wrote your Call Cen
 check("listen check could not confirm", ListenCheck.reason("I couldn't confirm that it shipped.") == nil)
 check("listen check ignores code", ListenCheck.reason("Fixed.\n\n```\nlet ok = a ? b : c?\n```\n\nAll done.") == nil)
 
+// MARK: quick summary
+
+let qs = QuickSummary.make("""
+## Icon
+It already matches the charcoal you picked, so nothing changed.
+
+## Flags
+Sessions with a new reply now get an orange dot and a pill.
+They also get an outline in the player.
+
+## Next
+Want me to add a sound when a reply lands?
+""")
+check("quick summary one point per section", qs.points == ["It already matches the charcoal you picked, so nothing changed.",
+    "Sessions with a new reply now get an orange dot and a pill.", "Want me to add a sound when a reply lands?"])
+check("quick summary listen on question", qs.worthListening)
+let flat = QuickSummary.make("I fixed the bug in the parser today. All twelve tests pass on main now. The change is pushed and the app is installed again. Nothing else changed.")
+check("quick summary fills from opening lines", flat.points.count == 3 && !flat.worthListening)
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

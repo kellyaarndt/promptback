@@ -12,6 +12,14 @@ struct ReplySummaryResult: Codable, Equatable {
     var points: [String]
     var worthListening: Bool
     var reason: String
+    /// Set on a quick summary (opening lines, no model), saying why there's no written one.
+    var note: String? = nil
+
+    /// Each section's opening line and the question check, for when the model can't run.
+    static func quick(_ reply: String, note: String) -> ReplySummaryResult {
+        let q = QuickSummary.make(reply)
+        return ReplySummaryResult(points: q.points, worthListening: q.worthListening, reason: q.reason, note: note)
+    }
 }
 
 /// Summaries written on this Mac by Apple's on-device model (Apple Intelligence), so
@@ -69,7 +77,11 @@ final class SummaryStore: ObservableObject {
             return
         }
         if states[key] == .working { return }
-        if let reason = Self.unavailableReason { states[key] = .failed(reason); return }
+        if let reason = Self.unavailableReason {
+            // Not saved, so a written summary replaces it once Apple Intelligence is on.
+            states[key] = .ready(.quick(reply, note: "Opening lines only. \(reason)"))
+            return
+        }
         states[key] = .working
         queue.append((key, title, prompt, reply))
         runNext()
@@ -96,7 +108,8 @@ final class SummaryStore: ObservableObject {
                     self.remember(job.key, s)
                 case .failure(let e):
                     NSLog("PromptBack summary failed: \(e)")
-                    self.states[job.key] = .failed("Couldn't summarize this reply. Try again.")
+                    self.states[job.key] = .ready(.quick(job.reply,
+                        note: "Opening lines only: the on-device model couldn't summarize this reply."))
                 }
                 self.running = false
                 self.runNext()
@@ -212,6 +225,15 @@ struct SummaryPanel: View {
         VStack(alignment: .leading, spacing: Design.Space.xSmall) {
             switch state {
             case .ready(let s):
+                if let note = s.note {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(note).font(Design.detail).italic().foregroundStyle(Design.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if SummaryStore.unavailableReason == nil {
+                            Button("Try again", action: retry).controlSize(.small)
+                        }
+                    }
+                }
                 ForEach(Array(s.points.enumerated()), id: \.offset) { _, point in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("•").foregroundStyle(Design.muted)

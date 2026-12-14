@@ -49,9 +49,30 @@ struct PanelView: View {
             Text("PromptBack").font(Design.display)
             Spacer()
             if !player.queue.isEmpty {
-                Label("\(player.queue.count) queued", systemImage: "list.bullet")
-                    .font(Design.detail.weight(.semibold))
-                    .foregroundStyle(Design.muted)
+                // Replies waiting to play after the current one, in order.
+                Menu {
+                    Section("Up next") {
+                        ForEach(Array(player.queue.enumerated()), id: \.element.id) { i, r in
+                            Menu("\(i + 1). \(r.title)") {
+                                Button("Play now") { player.playQueued(r.id) }
+                                Button("Remove from queue") { player.removeQueued(r.id) }
+                            } primaryAction: {
+                                player.playQueued(r.id)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Clear queue") { player.clearQueue() }
+                } label: {
+                    Label("\(player.queue.count) queued", systemImage: "list.bullet")
+                        .font(Design.detail.weight(.semibold))
+                        .foregroundStyle(Design.muted)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.visible)
+                .fixedSize()
+                .help("Replies waiting to play next")
             }
             PromptBackIconButton(symbol: "gearshape", title: "Settings", kind: .secondary, size: 32) {
                 controller.openSettings?()

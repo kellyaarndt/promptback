@@ -96,6 +96,16 @@ final class Player: ObservableObject, SpeechEngineDelegate {
 
     func removeFromQueue(sessionId: String) { queue.removeAll { $0.sessionId == sessionId } }
 
+    /// Plays one queued reply now, ahead of the rest.
+    func playQueued(_ id: UUID) {
+        guard let r = queue.first(where: { $0.id == id }) else { return }
+        queue.removeAll { $0.id == id }
+        play(r, from: resumeIndex(for: r))
+    }
+
+    func removeQueued(_ id: UUID) { queue.removeAll { $0.id == id } }
+    func clearQueue() { queue.removeAll() }
+
     /// Plays the next queued reading. Returns it so the caller can open its session.
     @discardableResult
     func playNextInQueue() -> Reading? {
