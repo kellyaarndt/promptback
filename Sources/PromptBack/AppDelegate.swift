@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildPanel()
         buildStatusItem()
         controller.showPanel = { [weak self] in self?.showPanel() }
+        controller.toggleFold = { [weak self] in self?.toggleFold() }
         controller.togglePanel = { [weak self] in
             guard let self = self else { return }
             self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
@@ -96,6 +97,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
+
+    /// Folds every open PromptBack window into its bar; when they're all folded already,
+    /// opens them. With nothing on screen, shows the player open.
+    private func toggleFold() {
+        let s = controller.settings
+        let playerShown = panel.isVisible, hubShown = hubWindow?.isVisible == true
+        guard playerShown || hubShown else {
+            if s.playerCollapsed { controller.setPlayerCollapsed?(false) }
+            showPanel()
+            return
+        }
+        let fold = (playerShown && !s.playerCollapsed) || (hubShown && !s.hubCollapsed)
+        // The hub goes first, so the player's bar stacks under the hub's in the corner.
+        if hubShown, s.hubCollapsed != fold { controller.setHubCollapsed?(fold) }
+        if playerShown, s.playerCollapsed != fold { controller.setPlayerCollapsed?(fold) }
+    }
     @objc private func showSettingsAction() { showHub(.settings, expand: true) }
     @objc private func showHubAction() { showHub(.home) }
 
@@ -240,8 +257,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if collapsed, toCorner, let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
             let margin: CGFloat = 12
             f.origin = NSPoint(x: screen.maxX - f.width - margin, y: screen.maxY - f.height - margin)
+            // Stack under the other window only when it's a bar too; a full window isn't in the way.
             let other: NSWindow? = w === panel ? hubWindow : panel
-            if let o = other, o.isVisible, o.frame.intersects(f) { f.origin.y = o.frame.minY - f.height - 8 }
+            let otherIsBar = w === panel ? controller.settings.hubCollapsed : controller.settings.playerCollapsed
+            if let o = other, o.isVisible, otherIsBar, o.frame.height < 100, o.frame.intersects(f) {
+                f.origin.y = o.frame.minY - f.height - 8
+            }
         }
         if let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
             f.origin.y = max(f.origin.y, screen.minY)

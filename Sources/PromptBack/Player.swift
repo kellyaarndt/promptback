@@ -271,6 +271,13 @@ final class Player: ObservableObject, SpeechEngineDelegate {
                       voiceId: voiceForEngine, speed: settings.speed)
     }
 
+    /// After a pronunciation fix: replays the current sentence with it, or says the word
+    /// when nothing is playing.
+    func pronunciationChanged(word: String) {
+        kokoro.discardClips()
+        if current != nil, state != .idle { jump(to: sentenceIndex) } else { sampleText(word) }
+    }
+
     /// Reads a short piece of text with the current voice, for checking a pronunciation.
     func sampleText(_ text: String) {
         stop()

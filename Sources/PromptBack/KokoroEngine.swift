@@ -255,6 +255,13 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
 
     func shutdown() { stop() }
 
+    /// Forgets generated audio, so the next play regenerates it (after a pronunciation fix).
+    func discardClips() {
+        generation += 1
+        clips = [:]
+        requested = []
+    }
+
     /// Turning down applies at once; a boost above 100% applies from the next sentence.
     func volumeChanged() { player?.volume = Float(min(Settings.shared.volume, 1)) }
 

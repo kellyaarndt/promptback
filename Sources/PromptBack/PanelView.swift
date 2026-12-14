@@ -187,6 +187,7 @@ struct PanelView: View {
                 player.stop()
             }.disabled(player.state == .idle)
             Spacer(minLength: Design.Space.small)
+            PronunciationFixButton(player: player, openList: { controller.openHubPage?(.voice) })
             PromptBackIconButton(symbol: volumeSymbol, title: "Volume \(Int((settings.volume * 100).rounded()))%") {
                 showVolume.toggle()
             }
@@ -597,4 +598,53 @@ struct SessionPicker: View {
         }
     }
 
+}
+
+/// "Fix a word": type "ElevenLabs as 11 Labs" while listening. It's added to the
+/// pronunciation list and the current sentence replays with it.
+struct PronunciationFixButton: View {
+    let player: Player
+    let openList: () -> Void
+    @State private var open = false
+    @State private var text = ""
+    @State private var message: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        PromptBackIconButton(symbol: "character.bubble", title: "Fix how a word sounds") {
+            // The player never takes focus on its own; typing here needs it.
+            if !open { NSApp.activate(ignoringOtherApps: true) }
+            open.toggle()
+        }
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: Design.Space.small) {
+                    Text("Fix how a word sounds").font(Design.body.weight(.semibold))
+                    TextField("ElevenLabs as 11 Labs", text: $text)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focused)
+                        .onSubmit(save)
+                    Text(message ?? "Type the word, then how to say it: \"KelOS as Kell oh ess\". Press Return to hear it.")
+                        .font(Design.detail)
+                        .foregroundStyle(Design.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("All words…") { open = false; openList() }
+                        .buttonStyle(.link)
+                        .font(Design.detail)
+                }
+                .padding(Design.Space.medium)
+                .frame(width: 300)
+                .onAppear { focused = true; message = nil }
+            }
+    }
+
+    private func save() {
+        guard let fix = PronunciationCommand.parse(text) else {
+            message = "Write it as \"word as how to say it\", for example \"ElevenLabs as 11 Labs\"."
+            return
+        }
+        PronunciationStore.shared.set(fix.word, sayAs: fix.sayAs)
+        message = "Saved: \(fix.word) is now said as \"\(fix.sayAs)\". Replaying."
+        text = ""
+        player.pronunciationChanged(word: fix.word)
+    }
 }

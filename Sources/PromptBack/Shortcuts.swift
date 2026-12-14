@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 /// Things a shortcut can do.
 enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
-    case playPause, stop, readSelection, nextSection, previousSection, nextSentence, previousSentence, togglePanel, openSettings
+    case playPause, stop, readSelection, nextSection, previousSection, nextSentence, previousSentence, togglePanel, toggleFold, openSettings
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .nextSentence: return "Next sentence"
         case .previousSentence: return "Previous sentence"
         case .togglePanel: return "Show or hide the panel"
+        case .toggleFold: return "Fold or unfold windows"
         case .openSettings: return "Open settings"
         }
     }
@@ -31,6 +32,7 @@ enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .nextSentence: return "Skips ahead one sentence"
         case .previousSentence: return "Goes back one sentence"
         case .togglePanel: return "Opens or hides the PromptBack panel"
+        case .toggleFold: return "Folds open PromptBack windows into bars, or opens folded ones"
         case .openSettings: return "Opens PromptBack's settings page"
         }
     }
@@ -59,6 +61,9 @@ struct Shortcut: Codable, Hashable {
 
     static let rightOption = Shortcut(kind: .tap, keyCode: 61)
     static let rightOptionDouble = Shortcut(kind: .doubleTap, keyCode: 61)
+    /// Control-Option-F (F is key code 3).
+    static let controlOptionF = Shortcut(kind: .combo, keyCode: 3,
+                                         modifiers: NSEvent.ModifierFlags([.control, .option]).rawValue, keyLabel: "F")
 
     /// Labels for the key chips, in the order they're pressed.
     var chips: [String] {
@@ -120,12 +125,19 @@ final class ShortcutStore: ObservableObject {
     static let defaults: [ShortcutAction: [Shortcut]] = [
         .playPause: [.rightOption],
         .stop: [.rightOptionDouble],
+        .toggleFold: [.controlOptionF],
     ]
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: key),
            let saved = try? JSONDecoder().decode([String: [Shortcut]].self, from: data) {
             for (k, v) in saved { if let a = ShortcutAction(rawValue: k) { bindings[a] = v } }
+            // Actions added since you last changed shortcuts start with their defaults,
+            // unless you've already given that shortcut to something else.
+            let used = Set(bindings.values.flatMap { $0 })
+            for (a, v) in Self.defaults where saved[a.rawValue] == nil {
+                bindings[a] = v.filter { !used.contains($0) }
+            }
         } else {
             bindings = Self.defaults
         }

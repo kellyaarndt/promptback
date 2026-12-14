@@ -197,5 +197,15 @@ check("quick summary listen on question", qs.worthListening)
 let flat = QuickSummary.make("I fixed the bug in the parser today. All twelve tests pass on main now. The change is pushed and the app is installed again. Nothing else changed.")
 check("quick summary fills from opening lines", flat.points.count == 3 && !flat.worthListening)
 
+// MARK: pronunciation command
+
+func cmd(_ s: String) -> String { PronunciationCommand.parse(s).map { "\($0.word)|\($0.sayAs)" } ?? "nil" }
+check("command as", cmd("ElevenLabs as 11 Labs"), "ElevenLabs|11 Labs")
+check("command equals", cmd("KelOS = Kell oh ess"), "KelOS|Kell oh ess")
+check("command say like", cmd("say \"PromptBack\" like \"Prompt Back\"."), "PromptBack|Prompt Back")
+check("command arrow", cmd("SQL -> sequel"), "SQL|sequel")
+check("command needs both", cmd("ElevenLabs"), "nil")
+check("eleven labs reads as words", SpokenNumbers.expand(Pronunciation.apply([Pronunciation(word: "ElevenLabs", sayAs: "11 Labs")], to: "Try ElevenLabs.")), "Try eleven Labs.")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
