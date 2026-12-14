@@ -297,6 +297,7 @@ struct SessionsPage: View {
     @ObservedObject var store: SessionStore
     let limit: Int?
     @State private var showAll = false
+    @ObservedObject private var summaries = SummaryStore.shared
 
     private var filtered: [TrackedSession] {
         let base = store.sessions.filter { $0.status != .ended || $0.lastReply != nil }
@@ -334,6 +335,11 @@ struct SessionsPage: View {
                             HistoryRow(session: s, isCurrent: player.current?.sessionId == s.id,
                                        isSelected: controller.selectedSessionId == s.id,
                                        onSelect: { controller.selectedSessionId = s.id },
+                                       summary: summaries.state(for: s.replyKey),
+                                       onSummary: { controller.requestSummary(s, retry: $0) },
+                                       chapters: store.history[s.id] ?? [],
+                                       playingKey: player.current?.sessionId == s.id ? player.current?.replyKey : nil,
+                                       onPlayChapter: { controller.playReply(sessionId: s.id, $0) },
                                        onPlay: { controller.playSession(id: s.id, bringForward: true) },
                                        onOpen: { SystemBridge.open(s) },
                                        onWatch: { store.setWatched(s.id, !s.watched) },
@@ -366,11 +372,18 @@ struct HistoryRow: View {
     let isCurrent: Bool
     let isSelected: Bool
     let onSelect: () -> Void
+    let summary: SummaryStore.State?
+    let onSummary: (_ retry: Bool) -> Void
+    let chapters: [ReplyItem]
+    let playingKey: String?
+    let onPlayChapter: (ReplyItem) -> Void
     let onPlay: () -> Void
     let onOpen: () -> Void
     let onWatch: () -> Void
     let onArchive: () -> Void
     @State private var hovered = false
+    @State private var showSummary = false
+    @State private var showPrompts = false
 
     private static let time: DateFormatter = {
         let f = DateFormatter()
@@ -396,7 +409,18 @@ struct HistoryRow: View {
                     Text(session.title).font(Design.body.weight(isNew ? .bold : .semibold)).lineLimit(1)
                     if isNew { NewReplyPill() }
                 }
-                Text(preview).font(.system(size: 14)).lineLimit(3).foregroundStyle(session.lastReply == nil ? Design.muted : Design.text)
+                if session.lastReply != nil {
+                    HStack(spacing: Design.Space.xSmall) {
+                        DetailToggle(title: "Summary", symbol: "text.badge.star", expanded: $showSummary) { onSummary(false) }
+                        DetailToggle(title: "Prompts", symbol: "list.number", expanded: $showPrompts)
+                    }
+                }
+                if showSummary || showPrompts {
+                    SessionDetails(showSummary: showSummary, showPrompts: showPrompts, summary: summary, chapters: chapters, playingKey: playingKey,
+                                   onRetrySummary: { onSummary(true) }, onPlay: onPlayChapter)
+                        .padding(.vertical, Design.Space.xSmall)
+                }
+                Text(preview).font(.system(size: 14)).lineLimit(showSummary ? 2 : 3).foregroundStyle(session.lastReply == nil ? Design.muted : Design.text)
                 Text(session.host.label).font(Design.detail).foregroundStyle(Design.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -425,7 +449,14 @@ struct HistoryRow: View {
             if isSelected { Rectangle().fill(Design.action).frame(width: 3).allowsHitTesting(false) }
         }
         .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect) // selects only; Play or the hotkey starts it
+        // Selects and opens the TL;DR and chapters; Play or the hotkey starts it.
+        .onTapGesture {
+            let opening = !(showSummary && showPrompts)
+            onSelect()
+            showSummary = opening
+            showPrompts = opening
+            if opening { onSummary(false) }
+        }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { hovered = $0 }
         .contextMenu {

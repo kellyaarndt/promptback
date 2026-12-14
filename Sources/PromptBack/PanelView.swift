@@ -11,6 +11,7 @@ struct PanelView: View {
     @ObservedObject var models: KokoroModelStore = .shared
     @ObservedObject var shortcuts: ShortcutStore = .shared
     @State private var showVolume = false
+    @ObservedObject private var summaries = SummaryStore.shared
 
     private var volumeSymbol: String {
         settings.volume == 0 ? "speaker.slash.fill" : settings.volume < 0.5 ? "speaker.wave.1.fill"
@@ -215,6 +216,11 @@ struct PanelView: View {
         SessionRow(session: session, isCurrent: player.current?.sessionId == session.id,
                    isSelected: controller.selectedSessionId == session.id,
                    onSelect: { controller.selectedSessionId = session.id },
+                   summary: summaries.state(for: session.replyKey),
+                   onSummary: { controller.requestSummary(session, retry: $0) },
+                   chapters: store.history[session.id] ?? [],
+                   playingKey: player.current?.sessionId == session.id ? player.current?.replyKey : nil,
+                   onPlayChapter: { controller.playReply(sessionId: session.id, $0) },
                    isQueued: player.queue.contains { $0.sessionId == session.id },
                    onPlay: { controller.playSession(id: session.id, bringForward: true) },
                    onOpen: { SystemBridge.open(session) },
@@ -274,13 +280,54 @@ struct SessionRow: View {
     let isCurrent: Bool
     let isSelected: Bool
     let onSelect: () -> Void
+    let summary: SummaryStore.State?
+    let onSummary: (_ retry: Bool) -> Void
+    let chapters: [ReplyItem]
+    let playingKey: String?
+    let onPlayChapter: (ReplyItem) -> Void
     let isQueued: Bool
     let onPlay: () -> Void
     let onOpen: () -> Void
     let onWatch: () -> Void
     let onRemove: () -> Void
 
+    @State private var showSummary = false
+    @State private var showPrompts = false
+
     var body: some View {
+        VStack(alignment: .leading, spacing: Design.Space.small) {
+            row
+            if showSummary || showPrompts {
+                SessionDetails(showSummary: showSummary, showPrompts: showPrompts, summary: summary, chapters: chapters, playingKey: playingKey,
+                               onRetrySummary: { onSummary(true) }, onPlay: onPlayChapter, maxChapterHeight: 160)
+                    .padding(.leading, 24)
+            }
+        }
+        .padding(Design.Space.small)
+        .modifier(PromptBackCard(fill: isSelected || isCurrent ? Design.inset : Design.surface))
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.action, lineWidth: 2)
+                    .allowsHitTesting(false)
+            } else if isNew {
+                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.newReply.opacity(0.55), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: Design.Radius.card))
+        // Selects and opens the TL;DR and chapters; Play or the hotkey starts it.
+        .onTapGesture {
+            let opening = !(showSummary && showPrompts)
+            onSelect()
+            showSummary = opening
+            showPrompts = opening
+            if opening { onSummary(false) }
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .contextMenu { Button("Archive", action: onRemove) }
+    }
+
+    private var row: some View {
         HStack(spacing: Design.Space.xSmall) {
             ZStack {
                 if isNew { NewReplyDot(size: 10) } else {
@@ -298,13 +345,18 @@ struct SessionRow: View {
                         .font(Design.body.weight(isNew ? .bold : .regular))
                     if isNew { NewReplyPill() }
                 }
-                Text(detail)
-                    .font(Design.detail)
-                    .foregroundStyle(Design.muted)
-                    .lineLimit(1)
-                    .help(detail)
+                HStack(spacing: Design.Space.xSmall) {
+                    if session.lastReply != nil {
+                        DetailToggle(title: "Summary", symbol: "text.badge.star", expanded: $showSummary) { onSummary(false) }
+                        DetailToggle(title: "Prompts", symbol: "list.number", expanded: $showPrompts)
+                    }
+                    Text(detail)
+                        .font(Design.detail)
+                        .foregroundStyle(Design.muted)
+                        .lineLimit(1)
+                        .help(detail)
+                }
             }
-            .accessibilityElement(children: .combine)
             Spacer(minLength: Design.Space.xSmall)
             PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
                                  title: session.watched ? "Unmark session" : "Mark session to ding",
@@ -314,21 +366,6 @@ struct SessionRow: View {
                 .disabled(session.lastReply == nil)
             PromptBackIconButton(symbol: "archivebox", title: "Archive session", size: 27, action: onRemove)
         }
-        .padding(Design.Space.small)
-        .modifier(PromptBackCard(fill: isSelected || isCurrent ? Design.inset : Design.surface))
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.action, lineWidth: 2)
-                    .allowsHitTesting(false)
-            } else if isNew {
-                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.newReply.opacity(0.55), lineWidth: 1.5)
-                    .allowsHitTesting(false)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: Design.Radius.card))
-        .onTapGesture(perform: onSelect) // selects only; Play or the hotkey starts it
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .contextMenu { Button("Archive", action: onRemove) }
     }
 
     private var isNew: Bool { !session.heard && session.lastReply != nil }

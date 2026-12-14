@@ -72,8 +72,8 @@ final class Settings: ObservableObject {
         watchAllNew = d.object(forKey: "watchAllNew") as? Bool ?? false
         openSessionOnPlay = d.object(forKey: "openSessionOnPlay") as? Bool ?? true
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
-        playerCollapsed = d.bool(forKey: "playerCollapsed")
-        hubCollapsed = d.bool(forKey: "hubCollapsed")
+        playerCollapsed = d.object(forKey: "playerCollapsed") as? Bool ?? true // windows start as bars
+        hubCollapsed = d.object(forKey: "hubCollapsed") as? Bool ?? true
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .system
         prepareHookFiles()

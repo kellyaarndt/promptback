@@ -131,6 +131,16 @@ final class AppController: ObservableObject {
         player.enqueue(reading)
         notifier.replyReady(s, ding: settings.playDing)
         showPanel?()
+        requestSummary(s) // usually ready by the time you look
+    }
+
+    /// Starts the TL;DR for a session's newest reply. The prompt that asked for it comes
+    /// from the reply history, once that's been read.
+    func requestSummary(_ s: TrackedSession, retry: Bool = false) {
+        guard let key = s.replyKey, let reply = s.lastReply else { return }
+        let prompt = store.history[s.id]?.last(where: { $0.key == key })?.prompt ?? ""
+        if retry { SummaryStore.shared.retry(key: key, title: s.title, prompt: prompt, reply: reply) }
+        else { SummaryStore.shared.request(key: key, title: s.title, prompt: prompt, reply: reply) }
     }
 
     // MARK: actions
