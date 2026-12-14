@@ -9,12 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var hubWindow: NSWindow?
     private let hubNav = HubNavigation()
     private var cancellables = Set<AnyCancellable>()
-    private var openedAtLogin = false
-
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        // The launch event is only readable this early.
-        openedAtLogin = launchedAsLoginItem()
-    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.settings.theme.apply()
@@ -35,7 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // Opened by hand (Finder, Spotlight, Dock): show the hub. Started as a login item: stay
         // quietly in the menu bar.
-        if !openedAtLogin { showHub(.home) }
+        // PromptBack starts as the player's bar; the hub opens from the bar's gear or the menu bar.
+        showPanel()
 
         // The Dock icon (shown while the hub is open) carries the number of new replies.
         controller.store.$sessions
@@ -158,17 +153,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
     }
 
-    /// Opening PromptBack again while it's running (from Applications, Spotlight or the Dock)
-    /// shows the hub.
+    /// Opening PromptBack again while it's running brings up the player (its bar when
+    /// folded). The Dock icon only exists while the hub is open, so clicking it shows the hub.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showHub(.home)
+        if hubWindow?.isVisible == true { showHub(hubNav.page) } else { showPanel() }
         return false
-    }
-
-    private func launchedAsLoginItem() -> Bool {
-        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
-        return event.eventID == kAEOpenApplication
-            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     func applicationWillTerminate(_ notification: Notification) {

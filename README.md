@@ -37,12 +37,12 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Fold or unfold windows | ⌃⌥F (change it on the Shortcuts page). Folds the open player, and closes the hub, leaving the one bar; from the bar, opens the player |
 | Fix how a word sounds | The speech-bubble button in the player or on its bar: type "ElevenLabs as 11 Labs" and press Return. It's added to Voice > Pronunciation and the current sentence replays with it |
-| Transcript or sessions longer | Drag the handle above Sessions in the open player: up for a longer sessions list, down for a longer transcript. Double-click it to reset |
+| Transcript or sessions longer | Make the player taller and the sessions list gets the extra room; the transcript keeps its height. Drag the handle under the controls down for a longer transcript, up for a shorter one. Double-click it to reset |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
 | See what's queued | Click "N queued" at the top of the player, or the count on the bar: play any queued reply now, remove it, or clear the queue |
 | Show or hide the player | Click the PromptBack logo in the menu bar |
-| Open the hub | Open PromptBack from Applications, or right-click the menu bar logo > Open PromptBack. Home shows what's playing, your listening stats and unheard replies; the sidebar has Sessions, Shortcuts, Voice and Settings |
+| Open the hub | The gear in the player, or right-click the menu bar logo > Open PromptBack (PromptBack starts as the player's bar; opening it from Applications brings up the player). Home shows what's playing, your listening stats and unheard replies; the sidebar has Sessions, Shortcuts, Voice and Settings |
 | Light or dark | Settings > Appearance: Follow system (default), Light or Dark |
 
 When nothing is playing, a tap picks what to read in this order: text you've highlighted, the session in the app you're looking at, then the next queued reply.

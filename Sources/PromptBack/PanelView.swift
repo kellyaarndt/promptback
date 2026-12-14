@@ -26,22 +26,24 @@ struct PanelView: View {
         PlayerBar(controller: controller, player: player, store: store) { controller.setPlayerCollapsed?(false) }
     }
 
-    /// Height of the sessions list, set by dragging the handle above it; the transcript
-    /// gets the rest of the window.
-    @AppStorage("playerSessionsHeight") private var sessionsHeight: Double = 198
+    /// Height of the transcript, set by dragging the handle below the controls. The
+    /// sessions list gets the rest, so a taller window means a longer sessions list.
+    @AppStorage("playerReaderHeight") private var readerHeight: Double = 200
     @State private var dragStartHeight: Double?
 
     private var full: some View {
         GeometryReader { geo in
-            // Leave the header, the transcript's minimum, the controls and padding their room.
-            let maxSessions = max(Double(geo.size.height) - 430, 90)
+            // Room the transcript can take while the sessions list keeps at least two rows:
+            // the window minus the header, controls, handle, list header, two rows and spacing.
+            let maxReader = max(Double(geo.size.height) - 360, 145)
             VStack(spacing: Design.Space.medium) {
                 header
                 reader
+                    .frame(height: CGFloat(min(max(readerHeight, 145), maxReader)))
                 controls
-                splitHandle(maxSessions: maxSessions)
+                splitHandle(maxReader: maxReader)
                 sessionsAndNotices
-                    .frame(height: CGFloat(min(max(sessionsHeight, 90), maxSessions)) + 30, alignment: .top)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .padding(.horizontal, Design.Space.large)
@@ -56,7 +58,7 @@ struct PanelView: View {
 
     /// Drag up for a longer sessions list, down for a longer transcript. Double-click
     /// goes back to the default split.
-    private func splitHandle(maxSessions: Double) -> some View {
+    private func splitHandle(maxReader: Double) -> some View {
         Capsule()
             .fill(Design.border)
             .frame(width: 44, height: 5)
@@ -67,13 +69,13 @@ struct PanelView: View {
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { g in
-                        let start = dragStartHeight ?? min(max(sessionsHeight, 90), maxSessions)
+                        let start = dragStartHeight ?? min(max(readerHeight, 145), maxReader)
                         dragStartHeight = start
-                        sessionsHeight = min(max(start - Double(g.translation.height), 90), maxSessions)
+                        readerHeight = min(max(start + Double(g.translation.height), 145), maxReader)
                     }
                     .onEnded { _ in dragStartHeight = nil }
             )
-            .onTapGesture(count: 2) { sessionsHeight = 198 }
+            .onTapGesture(count: 2) { readerHeight = 200 }
             .padding(.vertical, -Design.Space.xSmall)
             .help("Drag to make the sessions list or the transcript longer")
             .accessibilityLabel("Resize sessions list")
