@@ -35,6 +35,8 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     @Published private(set) var sentenceIndex = 0
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var queue: [Reading] = []
+    /// Which of its session's replies is playing, when the session has more than one.
+    @Published private(set) var replyPosition: (index: Int, count: Int)?
 
     let apple = AppleSpeechEngine()
     let kokoro = KokoroEngine()
@@ -75,8 +77,11 @@ final class Player: ObservableObject, SpeechEngineDelegate {
 
     func play(_ reading: Reading, from index: Int = 0) {
         saveResumePoint()
-        queue.removeAll { $0.sessionId != nil && $0.sessionId == reading.sessionId }
+        // Going back to an earlier reply keeps the session's newest one waiting in the queue.
+        queue.removeAll { $0.sessionId != nil && $0.sessionId == reading.sessionId && $0.replyKey == reading.replyKey }
         current = reading
+        replyPosition = nil
+        updateReplyPosition(for: reading)
         let start = min(max(index, 0), max(reading.sentences.count - 1, 0))
         sentenceIndex = start
         wordRange = nil
@@ -136,7 +141,9 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     func nextSection() {
         guard let r = current else { return }
         if let next = r.sectionStarts.first(where: { $0 > sentenceIndex }) { return jump(to: next) }
-        if let sid = r.sessionId { store?.markHeard(sid) }
+        // Past an earlier reply's last section comes the session's next reply.
+        if let newer = neighborReply(of: r, offset: 1) { return play(newer) }
+        markHeardIfNewest(r)
         apple.stop()
         kokoro.stop()
         state = .idle
@@ -150,7 +157,38 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         guard let r = current else { return }
         let currentStart = r.sectionStarts.last(where: { $0 <= sentenceIndex }) ?? 0
         if sentenceIndex > currentStart { return jump(to: currentStart) }
-        jump(to: r.sectionStarts.last(where: { $0 < currentStart }) ?? 0)
+        if currentStart > 0 { return jump(to: r.sectionStarts.last(where: { $0 < currentStart }) ?? 0) }
+        // At the start of a reply, back goes to the session's previous reply, from its start.
+        if let older = neighborReply(of: r, offset: -1) { return play(older) }
+        jump(to: 0)
+    }
+
+    /// The reply just before (-1) or after (+1) `r` in its session, if there is one.
+    private func neighborReply(of r: Reading, offset: Int) -> Reading? {
+        guard let sid = r.sessionId, let key = r.replyKey, let store = store, let s = store.session(sid) else { return nil }
+        let list = store.replies(for: sid)
+        guard let i = list.lastIndex(where: { $0.key == key }), list.indices.contains(i + offset) else { return nil }
+        let reply = list[i + offset]
+        return Reading(sessionId: sid, replyKey: reply.key, title: s.title, sourceLabel: s.host.label, markdown: reply.text)
+    }
+
+    /// Finds where `r` sits among its session's replies, off the main thread since the
+    /// conversation file can be large.
+    private func updateReplyPosition(for r: Reading) {
+        guard let sid = r.sessionId, let key = r.replyKey, let s = store?.session(sid) else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let keys = SessionStore.replies(of: s).map(\.key)
+            DispatchQueue.main.async {
+                guard let self = self, self.current == r else { return }
+                if keys.count > 1, let i = keys.lastIndex(of: key) { self.replyPosition = (i + 1, keys.count) }
+            }
+        }
+    }
+
+    /// Only the newest reply counts toward "heard"; replaying an older one leaves the flag alone.
+    private func markHeardIfNewest(_ r: Reading) {
+        guard let sid = r.sessionId, store?.session(sid)?.replyKey == r.replyKey else { return }
+        store?.markHeard(sid)
     }
 
     var sectionPosition: (index: Int, count: Int)? {
@@ -196,7 +234,7 @@ final class Player: ObservableObject, SpeechEngineDelegate {
     func speechWillSpeakWord(_ range: NSRange) { wordRange = range }
 
     func speechDidFinishAll() {
-        if let sid = current?.sessionId { store?.markHeard(sid) }
+        if let r = current { markHeardIfNewest(r) }
         if current != nil { ListeningStats.shared.replyFinished() }
         state = .idle
         wordRange = nil

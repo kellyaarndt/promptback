@@ -132,11 +132,52 @@ final class SessionStore: ObservableObject {
         mutate(id) { if $0.replyKey == replyKey { $0.resumeSentence = sentence } }
     }
     func remove(_ id: String) { sessions.removeAll { $0.id == id }; save() }
+
+    /// Every final reply in the session, oldest first, as (reply key, markdown). Earlier
+    /// replies come from Claude Code's conversation file; the newest is the one the Stop
+    /// hook delivered, so it's there even if the file can't be read.
+    func replies(for id: String) -> [(key: String, text: String)] {
+        guard let s = session(id) else { return [] }
+        return Self.replies(of: s)
+    }
+
+    /// Works on a copy of the session, so it's safe off the main thread.
+    static func replies(of s: TrackedSession) -> [(key: String, text: String)] {
+        var list: [(key: String, text: String)] = []
+        if let tp = s.transcriptPath {
+            list = transcriptReplies(tp).map { (SessionRules.replyKey($0), $0) }
+        }
+        if let last = s.lastReply, let key = s.replyKey {
+            if let i = list.lastIndex(where: { $0.key == key }) { list = Array(list.prefix(through: i)) }
+            else { list.append((key, last)) }
+        }
+        return list
+    }
     func session(_ id: String) -> TrackedSession? { sessions.first { $0.id == id } }
 
     /// Sessions shown by an app, most recent first.
     func sessions(in host: SessionHost) -> [TrackedSession] {
         sessions.filter { $0.host == host && $0.lastReply != nil }
+    }
+
+    // Conversation files grow to tens of megabytes, so each is read once and then only
+    // from where the last read stopped.
+    private static var transcripts: [String: (reader: TranscriptReplies, offset: UInt64)] = [:]
+    private static let transcriptLock = NSLock()
+
+    private static func transcriptReplies(_ path: String) -> [String] {
+        transcriptLock.lock(); defer { transcriptLock.unlock() }
+        var entry = transcripts[path] ?? (TranscriptReplies(), 0)
+        guard let handle = FileHandle(forReadingAtPath: path) else { return entry.reader.replies }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        if size < entry.offset { entry = (TranscriptReplies(), 0) } // the file was rewritten
+        if size > entry.offset {
+            try? handle.seek(toOffset: entry.offset)
+            if let data = try? handle.readToEnd() { entry.offset += UInt64(entry.reader.feed(data)) }
+        }
+        transcripts[path] = entry
+        return entry.reader.replies
     }
 
     private func mutate(_ id: String, _ f: (inout TrackedSession) -> Void) {

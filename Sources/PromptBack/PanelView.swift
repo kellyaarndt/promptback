@@ -12,6 +12,44 @@ struct PanelView: View {
     @ObservedObject var shortcuts: ShortcutStore = .shared
 
     var body: some View {
+        if settings.playerCollapsed { bar } else { full }
+    }
+
+    /// The player folded into one line: what's playing, the skip and play buttons, and a
+    /// button to open it back up. The window's own buttons are hidden in this mode.
+    private var bar: some View {
+        HStack(spacing: Design.Space.small) {
+            PromptBackBrandMark()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(player.current?.title ?? "Nothing playing").font(Design.body.weight(.semibold)).lineLimit(1)
+                Text(player.current.map { "\(playback.label)  ·  \(readerContext($0))" } ?? "PromptBack")
+                    .font(Design.detail).foregroundStyle(Design.muted).lineLimit(1)
+            }
+            Spacer(minLength: Design.Space.xSmall)
+            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
+                player.previousSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: player.state == .playing ? "pause.fill" : "play.fill",
+                                 title: player.state == .playing ? "Pause" : "Play", kind: .primary, size: 34) {
+                controller.hotkeyTap()
+            }
+            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or reply") {
+                player.nextSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: "chevron.down", title: "Expand player", kind: .secondary, size: 30) {
+                controller.setPlayerCollapsed?(false)
+            }
+        }
+        .padding(.horizontal, Design.Space.medium)
+        .frame(minWidth: Design.panelWidth, maxWidth: .infinity, maxHeight: .infinity)
+        .background(Design.canvas)
+        .ignoresSafeArea()
+        .foregroundStyle(Design.text)
+        .tint(Design.action)
+        .font(Design.body)
+    }
+
+    private var full: some View {
         VStack(spacing: Design.Space.medium) {
             header
             reader
@@ -40,6 +78,9 @@ struct PanelView: View {
             }
             PromptBackIconButton(symbol: "gearshape", title: "Settings", kind: .secondary, size: 32) {
                 controller.openSettings?()
+            }
+            PromptBackIconButton(symbol: "chevron.up", title: "Collapse to a bar", kind: .secondary, size: 32) {
+                controller.setPlayerCollapsed?(true)
             }
         }
     }
@@ -110,13 +151,17 @@ struct PanelView: View {
     }
 
     private func readerContext(_ reply: Reading) -> String {
-        guard let section = player.sectionPosition else { return reply.sourceLabel }
-        return "\(reply.sourceLabel)  ·  Section \(section.index) of \(section.count)"
+        var parts = [reply.sourceLabel]
+        if let r = player.replyPosition {
+            parts.append(r.index == r.count ? "Latest reply" : "Reply \(r.index) of \(r.count)")
+        }
+        if let section = player.sectionPosition { parts.append("Section \(section.index) of \(section.count)") }
+        return parts.joined(separator: "  ·  ")
     }
 
     private var controls: some View {
         HStack(spacing: Design.Space.xSmall) {
-            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous section") {
+            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
                 player.previousSection()
             }.disabled(player.current == nil)
             PromptBackIconButton(symbol: "backward.fill", title: "Previous sentence") {
@@ -130,7 +175,7 @@ struct PanelView: View {
             PromptBackIconButton(symbol: "forward.fill", title: "Next sentence") {
                 player.skip(1)
             }.disabled(player.sentenceIndex + 1 >= (player.current?.sentences.count ?? 0))
-            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or queued reply") {
+            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or reply") {
                 player.nextSection()
             }.disabled(player.current == nil)
             PromptBackIconButton(symbol: "stop.fill", title: "Stop") {

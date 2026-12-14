@@ -170,11 +170,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let f = screen.visibleFrame
             panel.setFrameTopLeftPoint(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.maxY - 20))
         }
+        controller.setPlayerCollapsed = { [weak self] collapsed in
+            guard let self = self else { return }
+            if collapsed {
+                self.controller.settings.playerCollapsed = true
+                // Shrink after SwiftUI swaps in the bar, so the full layout's minimum height doesn't hold the window open.
+                DispatchQueue.main.async { self.applyPanelCollapse(true) }
+            } else {
+                self.applyPanelCollapse(false)
+                self.controller.settings.playerCollapsed = false
+            }
+        }
+        if controller.settings.playerCollapsed {
+            applyPanelCollapse(true, animate: false)
+            return
+        }
         let size = panel.contentLayoutRect.size
         if size.width < panel.contentMinSize.width || size.height < panel.contentMinSize.height {
             panel.setContentSize(NSSize(width: max(size.width, panel.contentMinSize.width),
                                         height: max(size.height, panel.contentMinSize.height)))
         }
+    }
+
+    /// Folds the player into a bar or opens it back up, keeping its top edge in place.
+    private func applyPanelCollapse(_ collapsed: Bool, animate: Bool = true) {
+        let d = PromptBackDesign.self
+        let heightKey = "panelExpandedHeight"
+        for b: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+            panel.standardWindowButton(b)?.isHidden = collapsed
+        }
+        var f = panel.frame
+        let top = f.maxY
+        if collapsed {
+            if f.height > d.panelBarHeight + 40 { UserDefaults.standard.set(Double(f.height), forKey: heightKey) }
+            // Content sizes exclude the (hidden) title bar; the bar draws under it, so the
+            // whole window is just the bar.
+            let titlebar = max(panel.frame.height - panel.contentLayoutRect.height, 0)
+            let content = max(d.panelBarHeight - titlebar, 1)
+            panel.contentMinSize = NSSize(width: d.panelWidth, height: content)
+            panel.contentMaxSize = NSSize(width: 10_000, height: content)
+            f.size.height = d.panelBarHeight
+        } else {
+            panel.contentMaxSize = NSSize(width: 10_000, height: 10_000)
+            panel.contentMinSize = NSSize(width: d.panelWidth, height: d.panelMinHeight)
+            let saved = UserDefaults.standard.double(forKey: heightKey)
+            f.size.height = max(saved > 0 ? saved : 620, d.panelMinHeight)
+        }
+        f.origin.y = top - f.height
+        if let screen = (panel.screen ?? NSScreen.main)?.visibleFrame, f.minY < screen.minY { f.origin.y = screen.minY }
+        panel.setFrame(f, display: true, animate: animate && panel.isVisible)
     }
 
     private func showPanel() {

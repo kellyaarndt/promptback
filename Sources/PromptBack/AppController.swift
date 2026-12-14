@@ -22,6 +22,8 @@ final class AppController: ObservableObject {
     var showPanel: (() -> Void)?
     var togglePanel: (() -> Void)?
     var openSettings: (() -> Void)?
+    /// Folds the player into a bar (true) or opens it back up.
+    var setPlayerCollapsed: ((Bool) -> Void)?
     var openHub: (() -> Void)?
     var openHubPage: ((HubPage) -> Void)?
 

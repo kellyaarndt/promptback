@@ -56,6 +56,7 @@ enum PromptBackDesign {
     static let readerLineSpacing: CGFloat = 5
     static let panelWidth: CGFloat = 444
     static let panelMinHeight: CGFloat = 520
+    static let panelBarHeight: CGFloat = 60
 
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(nsColor: adaptive(light, dark))

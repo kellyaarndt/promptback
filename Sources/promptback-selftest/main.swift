@@ -135,5 +135,22 @@ check("numbers time", sn("at 7:59am and 10:00"), "at seven fifty nine A M and te
 check("numbers stuck to letters", sn("an M1 Pro"), "an M one Pro")
 check("numbers left alone", sn("no digits here"), "no digits here")
 
+// MARK: transcript replies
+
+let transcript = [
+    #"{"type":"user","message":{"role":"user","content":"first prompt"}}"#,
+    #"{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Working on it."},{"type":"tool_use","name":"Bash"}]}}"#,
+    #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#,
+    #"{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"First answer, "}]}}"#,
+    #"{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"continued."}]}}"#,
+    #"{"type":"assistant","isSidechain":true,"message":{"id":"s1","content":[{"type":"text","text":"sub-agent chatter"}]}}"#,
+    #"{"type":"queue-operation","operation":"enqueue"}"#,
+    #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"second prompt"}]}}"#,
+    #"{"type":"assistant","message":{"id":"m3","content":[{"type":"text","text":"Second answer."}]}}"#,
+    #"{"type":"user","isMeta":true,"message":{"role":"user","content":"meta note"}}"#,
+    #"{"type":"user","message":{"role":"user","content":"interrupted prompt"}}"#,
+].joined(separator: "\n")
+check("transcript final replies", TranscriptReplies.finalReplies(jsonl: transcript) == ["First answer, continued.", "Second answer."])
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

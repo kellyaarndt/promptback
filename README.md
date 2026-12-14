@@ -30,6 +30,8 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Mark a session to ding | Bell icon in the panel, or put `#listen` in your prompt |
 | Skip a sentence | ⏪ and ⏩ in the panel |
 | Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
+| Go to an earlier reply | Keep pressing ⏮: at the start of a reply it goes to the session's previous reply, and ⏭ past the last section goes to the next one. Earlier replies come from Claude Code's conversation file, so a new reply never takes away the one you were hearing |
+| Shrink the player | The chevron at the player's top right folds it into a one-line bar with play and skip; the chevron on the bar opens it back up |
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |

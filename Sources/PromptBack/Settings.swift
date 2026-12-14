@@ -42,6 +42,8 @@ final class Settings: ObservableObject {
     @Published var openSessionOnPlay: Bool { didSet { d.set(openSessionOnPlay, forKey: "openSessionOnPlay") } }
     /// Pause when any app starts using the microphone (Wispr Flow, calls).
     @Published var pauseOnMic: Bool { didSet { d.set(pauseOnMic, forKey: "pauseOnMic") } }
+    /// The player folded into a single bar.
+    @Published var playerCollapsed: Bool { didSet { d.set(playerCollapsed, forKey: "playerCollapsed") } }
     @Published var playDing: Bool { didSet { d.set(playDing, forKey: "playDing") } }
     @Published var theme: Theme {
         didSet {
@@ -64,6 +66,7 @@ final class Settings: ObservableObject {
         watchAllNew = d.object(forKey: "watchAllNew") as? Bool ?? false
         openSessionOnPlay = d.object(forKey: "openSessionOnPlay") as? Bool ?? true
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
+        playerCollapsed = d.bool(forKey: "playerCollapsed")
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .system
         prepareHookFiles()
