@@ -371,8 +371,8 @@ struct PlayerBar: View {
         return Menu {
             if sessions.isEmpty { Text("No replies yet") }
             ForEach(sessions) { s in
-                Button {
-                    controller.playSession(id: s.id, bringForward: false)
+                Menu {
+                    replyItems(s)
                 } label: {
                     if s.id == player.current?.sessionId {
                         Label(s.title, systemImage: "checkmark")
@@ -381,6 +381,8 @@ struct PlayerBar: View {
                     } else {
                         Text(s.title)
                     }
+                } primaryAction: {
+                    controller.playSession(id: s.id, bringForward: false)
                 }
             }
         } label: {
@@ -395,6 +397,29 @@ struct PlayerBar: View {
         .menuIndicator(.hidden)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel("Choose a session to play")
+    }
+
+    /// A session's replies, newest first. Before the background read finishes, only the
+    /// newest (always known) is listed.
+    @ViewBuilder private func replyItems(_ s: TrackedSession) -> some View {
+        let items = store.history[s.id] ?? []
+        let newestFirst = Array(items.reversed().prefix(20))
+        if newestFirst.isEmpty {
+            Button("Latest reply") { controller.playSession(id: s.id, bringForward: false) }
+        }
+        ForEach(Array(newestFirst.enumerated()), id: \.element.id) { i, item in
+            let playing = player.current?.sessionId == s.id && player.current?.replyKey == item.key
+            let name = i == 0 ? "Latest: \(item.preview)" : "\(items.count - i). \(item.preview)"
+            Button {
+                controller.playReply(sessionId: s.id, item)
+            } label: {
+                if playing { Label(name, systemImage: "checkmark") } else { Text(name) }
+            }
+            if i == 0 && newestFirst.count > 1 { Divider() }
+        }
+        if items.count > 20 {
+            Text("Older replies: press back at the start of a reply")
+        }
     }
 
     private var stateLabel: String {

@@ -21,6 +21,14 @@ struct TrackedSession: Codable, Identifiable, Equatable {
     var seenInHost: Bool? = nil       // the host's own record was found at least once
 }
 
+/// One of a session's replies, for menus.
+struct ReplyItem: Identifiable {
+    let id: String       // position and reply key; the same text can appear twice
+    let key: String
+    let text: String
+    let preview: String  // the opening words, cleaned for display
+}
+
 /// Extra context the hook script adds from its environment.
 struct HookEnvelope {
     var entrypoint: String?
@@ -41,7 +49,33 @@ final class SessionStore: ObservableObject {
     private let fileURL = Settings.supportDir.appendingPathComponent("sessions.json")
     private let maxSessions = 40
 
-    init() { load() }
+    /// Each session's replies, oldest first, refreshed in the background so menus can
+    /// show them without reading conversation files on the spot.
+    @Published private(set) var history: [String: [ReplyItem]] = [:]
+
+    init() {
+        load()
+        refreshHistory()
+    }
+
+    /// Rereads the reply lists for `ids`, or for every session.
+    func refreshHistory(_ ids: [String]? = nil) {
+        let snapshot = sessions.filter { ids?.contains($0.id) ?? true }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var lists: [String: [ReplyItem]] = [:]
+            for s in snapshot {
+                lists[s.id] = Self.replies(of: s).enumerated().map { i, r in
+                    ReplyItem(id: "\(i)-\(r.key)", key: r.key, text: r.text, preview: Self.preview(r.text))
+                }
+            }
+            DispatchQueue.main.async { self?.history.merge(lists) { _, new in new } }
+        }
+    }
+
+    private static func preview(_ markdown: String) -> String {
+        let flat = SpeechText.clean(markdown).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return flat.count > 70 ? String(flat.prefix(70)).trimmingCharacters(in: .whitespaces) + "…" : flat
+    }
 
     func handle(_ p: HookPayload, _ env: HookEnvelope) {
         var s = sessions.first { $0.id == p.sessionId } ?? TrackedSession(
@@ -88,6 +122,7 @@ final class SessionStore: ObservableObject {
         }
 
         upsert(s)
+        if p.hookEventName == "Stop" { refreshHistory([s.id]) }
         if finishedWatched { onWatchedReply?(s) }
     }
 

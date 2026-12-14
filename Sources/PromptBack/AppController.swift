@@ -162,6 +162,14 @@ final class AppController: ObservableObject {
         if bringForward && settings.openSessionOnPlay { SystemBridge.open(s) }
     }
 
+    /// Plays one of a session's replies. The newest goes through `playSession`, which
+    /// resumes where you stopped; earlier ones start from the top.
+    func playReply(sessionId: String, _ item: ReplyItem) {
+        guard let s = store.session(sessionId) else { return }
+        if item.key == s.replyKey { return playSession(id: sessionId, bringForward: false) }
+        player.play(Reading(sessionId: s.id, replyKey: item.key, title: s.title, sourceLabel: s.host.label, markdown: item.text))
+    }
+
     func readText(_ text: String, title: String, source: String) {
         player.play(Reading(sessionId: nil, replyKey: nil, title: title, sourceLabel: source, markdown: text))
     }
