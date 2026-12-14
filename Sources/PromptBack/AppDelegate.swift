@@ -117,6 +117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.setFrameAutosaveName("PromptBackHub")
             if !w.setFrameUsingName("PromptBackHub") { w.center() }
             hubWindow = w
+            controller.setHubCollapsed = collapseHandler({ [weak self] in self?.hubWindow }, setting: \.hubCollapsed) { [weak self] w, c in
+                self?.applyHubCollapse(w, c)
+            }
+            if controller.settings.hubCollapsed { applyHubCollapse(w, true, animate: false) }
         }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -170,19 +174,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let f = screen.visibleFrame
             panel.setFrameTopLeftPoint(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.maxY - 20))
         }
-        controller.setPlayerCollapsed = { [weak self] collapsed in
-            guard let self = self else { return }
-            if collapsed {
-                self.controller.settings.playerCollapsed = true
-                // Shrink after SwiftUI swaps in the bar, so the full layout's minimum height doesn't hold the window open.
-                DispatchQueue.main.async { self.applyPanelCollapse(true) }
-            } else {
-                self.applyPanelCollapse(false)
-                self.controller.settings.playerCollapsed = false
-            }
+        controller.setPlayerCollapsed = collapseHandler({ [weak self] in self?.panel }, setting: \.playerCollapsed) { [weak self] w, c in
+            self?.applyPanelCollapse(w, c)
         }
         if controller.settings.playerCollapsed {
-            applyPanelCollapse(true, animate: false)
+            applyPanelCollapse(panel, true, animate: false)
             return
         }
         let size = panel.contentLayoutRect.size
@@ -192,33 +188,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    /// Folds the player into a bar or opens it back up, keeping its top edge in place.
-    private func applyPanelCollapse(_ collapsed: Bool, animate: Bool = true) {
+    private func applyPanelCollapse(_ w: NSWindow, _ collapsed: Bool, animate: Bool = true) {
+        applyCollapse(w, collapsed: collapsed, key: "panelExpandedFrame",
+                      fullMin: NSSize(width: PromptBackDesign.panelWidth, height: PromptBackDesign.panelMinHeight), animate: animate)
+    }
+
+    private func applyHubCollapse(_ w: NSWindow, _ collapsed: Bool, animate: Bool = true) {
+        applyCollapse(w, collapsed: collapsed, key: "hubExpandedFrame", fullMin: NSSize(width: 940, height: 620),
+                      barWidth: 560, animate: animate)
+    }
+
+    /// Folds a window into a bar or opens it back up. The bar keeps the window's top
+    /// edge, and its right edge when it also narrows, so the chevron stays under the pointer.
+    /// The full size is remembered under `key`.
+    private func applyCollapse(_ w: NSWindow, collapsed: Bool, key: String, fullMin: NSSize,
+                               barWidth: CGFloat? = nil, animate: Bool = true) {
         let d = PromptBackDesign.self
-        let heightKey = "panelExpandedHeight"
         for b: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-            panel.standardWindowButton(b)?.isHidden = collapsed
+            w.standardWindowButton(b)?.isHidden = collapsed
         }
-        var f = panel.frame
-        let top = f.maxY
+        var f = w.frame
+        let top = f.maxY, right = f.maxX
         if collapsed {
-            if f.height > d.panelBarHeight + 40 { UserDefaults.standard.set(Double(f.height), forKey: heightKey) }
-            // Content sizes exclude the (hidden) title bar; the bar draws under it, so the
-            // whole window is just the bar.
-            let titlebar = max(panel.frame.height - panel.contentLayoutRect.height, 0)
+            if f.height > d.panelBarHeight + 40 { UserDefaults.standard.set(NSStringFromRect(f), forKey: key) }
+            // Content sizes exclude the hidden title bar; the bar draws under it.
+            let titlebar = max(w.frame.height - w.contentLayoutRect.height, 0)
             let content = max(d.panelBarHeight - titlebar, 1)
-            panel.contentMinSize = NSSize(width: d.panelWidth, height: content)
-            panel.contentMaxSize = NSSize(width: 10_000, height: content)
+            w.contentMinSize = NSSize(width: d.panelWidth, height: content)
+            w.contentMaxSize = NSSize(width: 10_000, height: content)
             f.size.height = d.panelBarHeight
+            if let barWidth = barWidth { f.size.width = barWidth; f.origin.x = right - barWidth }
         } else {
-            panel.contentMaxSize = NSSize(width: 10_000, height: 10_000)
-            panel.contentMinSize = NSSize(width: d.panelWidth, height: d.panelMinHeight)
-            let saved = UserDefaults.standard.double(forKey: heightKey)
-            f.size.height = max(saved > 0 ? saved : 620, d.panelMinHeight)
+            w.contentMaxSize = NSSize(width: 10_000, height: 10_000)
+            w.contentMinSize = fullMin
+            let saved = UserDefaults.standard.string(forKey: key).map(NSRectFromString) ?? .zero
+            f.size.height = max(saved.height > 0 ? saved.height : 620, fullMin.height)
+            if barWidth != nil {
+                f.size.width = max(saved.width > 0 ? saved.width : 1120, fullMin.width)
+                f.origin.x = right - f.width
+            }
         }
         f.origin.y = top - f.height
-        if let screen = (panel.screen ?? NSScreen.main)?.visibleFrame, f.minY < screen.minY { f.origin.y = screen.minY }
-        panel.setFrame(f, display: true, animate: animate && panel.isVisible)
+        if let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
+            f.origin.y = max(f.origin.y, screen.minY)
+            f.origin.x = min(max(f.origin.x, screen.minX), screen.maxX - f.width)
+        }
+        w.setFrame(f, display: true, animate: animate && w.isVisible)
+    }
+
+    /// Wires a window's collapse chevron: flip the setting, then resize. Shrinking waits a
+    /// turn so SwiftUI swaps in the bar first and the full layout's minimum size lets go.
+    private func collapseHandler(_ window: @escaping () -> NSWindow?, setting: ReferenceWritableKeyPath<Settings, Bool>,
+                                 apply: @escaping (NSWindow, Bool) -> Void) -> (Bool) -> Void {
+        { [weak self] collapsed in
+            guard let self = self, let w = window() else { return }
+            if collapsed {
+                self.controller.settings[keyPath: setting] = true
+                DispatchQueue.main.async { apply(w, true) }
+            } else {
+                apply(w, false)
+                self.controller.settings[keyPath: setting] = false
+            }
+        }
     }
 
     private func showPanel() {

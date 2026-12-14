@@ -15,38 +15,8 @@ struct PanelView: View {
         if settings.playerCollapsed { bar } else { full }
     }
 
-    /// The player folded into one line: what's playing, the skip and play buttons, and a
-    /// button to open it back up. The window's own buttons are hidden in this mode.
     private var bar: some View {
-        HStack(spacing: Design.Space.small) {
-            PromptBackBrandMark()
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.current?.title ?? "Nothing playing").font(Design.body.weight(.semibold)).lineLimit(1)
-                Text(player.current.map { "\(playback.label)  ·  \(readerContext($0))" } ?? "PromptBack")
-                    .font(Design.detail).foregroundStyle(Design.muted).lineLimit(1)
-            }
-            Spacer(minLength: Design.Space.xSmall)
-            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
-                player.previousSection()
-            }.disabled(player.current == nil)
-            PromptBackIconButton(symbol: player.state == .playing ? "pause.fill" : "play.fill",
-                                 title: player.state == .playing ? "Pause" : "Play", kind: .primary, size: 34) {
-                controller.hotkeyTap()
-            }
-            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or reply") {
-                player.nextSection()
-            }.disabled(player.current == nil)
-            PromptBackIconButton(symbol: "chevron.down", title: "Expand player", kind: .secondary, size: 30) {
-                controller.setPlayerCollapsed?(false)
-            }
-        }
-        .padding(.horizontal, Design.Space.medium)
-        .frame(minWidth: Design.panelWidth, maxWidth: .infinity, maxHeight: .infinity)
-        .background(Design.canvas)
-        .ignoresSafeArea()
-        .foregroundStyle(Design.text)
-        .tint(Design.action)
-        .font(Design.body)
+        PlayerBar(controller: controller, player: player, store: store) { controller.setPlayerCollapsed?(false) }
     }
 
     private var full: some View {
@@ -150,14 +120,7 @@ struct PanelView: View {
         return "Use Play below to listen to a reply or highlighted text."
     }
 
-    private func readerContext(_ reply: Reading) -> String {
-        var parts = [reply.sourceLabel]
-        if let r = player.replyPosition {
-            parts.append(r.index == r.count ? "Latest reply" : "Reply \(r.index) of \(r.count)")
-        }
-        if let section = player.sectionPosition { parts.append("Section \(section.index) of \(section.count)") }
-        return parts.joined(separator: "  ·  ")
-    }
+    private func readerContext(_ reply: Reading) -> String { player.context(for: reply) }
 
     private var controls: some View {
         HStack(spacing: Design.Space.xSmall) {
@@ -360,6 +323,85 @@ struct SessionRow: View {
         case .needsInput: return ("Needs input", "exclamationmark.circle", Design.attention)
         case .idle: return ("Idle", "circle", Design.muted)
         case .ended: return ("Ended", "minus.circle", Design.muted)
+        }
+    }
+}
+
+/// A window folded into one line: what's playing, back, play or pause, forward, and a
+/// chevron to open it back up. The player and the hub both fold into this.
+struct PlayerBar: View {
+    @ObservedObject var controller: AppController
+    @ObservedObject var player: Player
+    @ObservedObject var store: SessionStore
+    let onExpand: () -> Void
+
+    var body: some View {
+        HStack(spacing: Design.Space.small) {
+            PromptBackBrandMark()
+            VStack(alignment: .leading, spacing: 1) {
+                sessionMenu
+                Text(player.current.map { "\(stateLabel)  ·  \(player.context(for: $0))" } ?? "PromptBack")
+                    .font(Design.detail).foregroundStyle(Design.muted).lineLimit(1)
+            }
+            Spacer(minLength: Design.Space.xSmall)
+            PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
+                player.previousSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: player.state == .playing ? "pause.fill" : "play.fill",
+                                 title: player.state == .playing ? "Pause" : "Play", kind: .primary, size: 34) {
+                controller.hotkeyTap()
+            }
+            PromptBackIconButton(symbol: "forward.end.fill", title: "Next section or reply") {
+                player.nextSection()
+            }.disabled(player.current == nil)
+            PromptBackIconButton(symbol: "chevron.down", title: "Expand", kind: .secondary, size: 30, action: onExpand)
+        }
+        .padding(.horizontal, Design.Space.medium)
+        .frame(minWidth: Design.panelWidth, maxWidth: .infinity, maxHeight: .infinity)
+        .background(Design.canvas)
+        .ignoresSafeArea()
+        .foregroundStyle(Design.text)
+        .tint(Design.action)
+        .font(Design.body)
+    }
+
+    /// The title doubles as a session picker: choose one to play its latest reply.
+    private var sessionMenu: some View {
+        let sessions = store.sessions.filter { $0.lastReply != nil }
+        return Menu {
+            if sessions.isEmpty { Text("No replies yet") }
+            ForEach(sessions) { s in
+                Button {
+                    controller.playSession(id: s.id, bringForward: false)
+                } label: {
+                    if s.id == player.current?.sessionId {
+                        Label(s.title, systemImage: "checkmark")
+                    } else if !s.heard {
+                        Label(s.title + "  (new reply)", systemImage: "circle.fill")
+                    } else {
+                        Text(s.title)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(player.current?.title ?? "Choose a session").font(Design.body.weight(.semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Design.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel("Choose a session to play")
+    }
+
+    private var stateLabel: String {
+        switch player.state {
+        case .playing: return "Playing"
+        case .paused: return "Paused"
+        case .idle: return "Last reply"
         }
     }
 }

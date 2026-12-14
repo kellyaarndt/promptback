@@ -24,6 +24,7 @@ final class AppController: ObservableObject {
     var openSettings: (() -> Void)?
     /// Folds the player into a bar (true) or opens it back up.
     var setPlayerCollapsed: ((Bool) -> Void)?
+    var setHubCollapsed: ((Bool) -> Void)?
     var openHub: (() -> Void)?
     var openHubPage: ((HubPage) -> Void)?
 

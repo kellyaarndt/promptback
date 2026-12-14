@@ -44,6 +44,14 @@ struct HubView: View {
     @ObservedObject var nav: HubNavigation
 
     var body: some View {
+        if settings.hubCollapsed {
+            PlayerBar(controller: controller, player: player, store: store) { controller.setHubCollapsed?(false) }
+        } else {
+            full
+        }
+    }
+
+    private var full: some View {
         HStack(spacing: 0) {
             sidebar
             page
@@ -51,6 +59,12 @@ struct HubView: View {
                 .background(Design.surface, in: RoundedRectangle(cornerRadius: 16))
                 .overlay {
                     RoundedRectangle(cornerRadius: 16).strokeBorder(Design.border).allowsHitTesting(false)
+                }
+                .overlay(alignment: .topTrailing) {
+                    PromptBackIconButton(symbol: "chevron.up", title: "Collapse to a bar", kind: .secondary, size: 32) {
+                        controller.setHubCollapsed?(true)
+                    }
+                    .padding(Design.Space.medium)
                 }
                 .padding([.top, .bottom, .trailing], Design.Space.medium)
         }

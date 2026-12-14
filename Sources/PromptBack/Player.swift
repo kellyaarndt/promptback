@@ -191,6 +191,16 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         store?.markHeard(sid)
     }
 
+    /// "Claude app · Reply 2 of 4 · Section 1 of 3", for labels under the title.
+    func context(for reply: Reading) -> String {
+        var parts = [reply.sourceLabel]
+        if reply == current, let r = replyPosition {
+            parts.append(r.index == r.count ? "Latest reply" : "Reply \(r.index) of \(r.count)")
+        }
+        if reply == current, let section = sectionPosition { parts.append("Section \(section.index) of \(section.count)") }
+        return parts.joined(separator: "  ·  ")
+    }
+
     var sectionPosition: (index: Int, count: Int)? {
         guard let r = current, r.sectionStarts.count > 1 else { return nil }
         let i = r.sectionStarts.lastIndex(where: { $0 <= sentenceIndex }) ?? 0
