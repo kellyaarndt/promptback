@@ -99,6 +99,12 @@ On an M1 Pro, Kokoro uses about 500 to 600 MB of memory while PromptBack runs an
 
 Until the download finishes, or if Kokoro ever fails, PromptBack reads with a basic built-in Mac voice so replies still play, and the panel says so. See [docs/voices.md](docs/voices.md).
 
+## Summaries
+
+The TL;DR under a session is written on your Mac by Apple's on-device model (the one behind Apple Intelligence), so replies never leave the computer and it costs nothing. It needs macOS 26 or later on an Apple silicon Mac with Apple Intelligence turned on in System Settings, in a region and language where Apple offers it. On other Macs, the TL;DR panel says why it's unavailable; everything else in PromptBack works as usual.
+
+"Worth a listen" is the model's call, with one rule on top: if the end of a reply asks you a question or hands you a decision ("want me to", "your call", "waiting on your go"), it's always marked worth a listen and quotes the line.
+
 ## Privacy
 
 - Everything runs on your Mac. Kokoro (and the built-in fallback voice) speak on-device, inside PromptBack. The only network use is the one-time model download from Hugging Face and GitHub.

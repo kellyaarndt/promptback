@@ -166,5 +166,17 @@ check("boost never clips", loud.allSatisfy { abs($0) < 1 } && loud[0] > 0.85 && 
 check("boost keeps order", loud[2] > loud[0])
 check("no boost at 100%", Loudness.boost(quiet, gain: 1) == quiet)
 
+// MARK: listen check
+
+check("listen check patterns all compile", ListenCheck.phraseCount == 17)
+check("listen check ending question", ListenCheck.reason("Done.\n\nWant me to push it?")?.contains("push it?") == true)
+check("listen check phrase", ListenCheck.reason("All set. Let me know which option you prefer.") != nil)
+check("listen check finished work", ListenCheck.reason("I fixed the bug and all 12 tests pass. It's pushed.") == nil)
+check("listen check ignores early question", ListenCheck.reason("You asked: why is it slow? " + String(repeating: "It was the cache, now fixed. ", count: 40)) == nil)
+check("listen check your call", ListenCheck.reason("The rest are flagged as your call.") != nil)
+check("listen check your Call Center", ListenCheck.reason("I wrote your Call Center ABM campaign brief.") == nil)
+check("listen check could not confirm", ListenCheck.reason("I couldn't confirm that it shipped.") == nil)
+check("listen check ignores code", ListenCheck.reason("Fixed.\n\n```\nlet ok = a ? b : c?\n```\n\nAll done.") == nil)
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

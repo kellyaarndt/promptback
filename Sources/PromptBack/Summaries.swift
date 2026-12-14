@@ -62,7 +62,12 @@ final class SummaryStore: ObservableObject {
 
     /// Starts a summary unless one exists or is on its way. `prompt` is what you asked, for context.
     func request(key: String, title: String, prompt: String, reply: String) {
-        if case .ready = states[key] { return }
+        if case .ready(let s) = states[key] {
+            // Summaries saved before the question check get it now.
+            let checked = Self.applyingCheck(s, reply: reply)
+            if checked != s { states[key] = .ready(checked); remember(key, checked) }
+            return
+        }
         if states[key] == .working { return }
         if let reason = Self.unavailableReason { states[key] = .failed(reason); return }
         states[key] = .working
@@ -79,6 +84,7 @@ final class SummaryStore: ObservableObject {
             // The model fails now and then on input it handles fine a moment later.
             for _ in 0..<2 {
                 attempt = await Self.generate(title: job.title, prompt: job.prompt, reply: job.reply)
+                    .map { Self.applyingCheck($0, reply: job.reply) }
                 if case .success = attempt { break }
             }
             let result = attempt
@@ -111,6 +117,13 @@ final class SummaryStore: ObservableObject {
         guard let data = try? JSONEncoder().encode(saved) else { return }
         try? data.write(to: fileURL, options: .atomic)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+    }
+
+    /// The model can call a reply skippable even when it asks you something; a reply that
+    /// asks is always worth a listen.
+    static func applyingCheck(_ s: ReplySummaryResult, reply: String) -> ReplySummaryResult {
+        guard !s.worthListening, let why = ListenCheck.reason(reply) else { return s }
+        return ReplySummaryResult(points: s.points, worthListening: true, reason: why)
     }
 
     /// The model reads a few thousand words at most, so long replies keep their opening
