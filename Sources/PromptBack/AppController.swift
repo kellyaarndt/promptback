@@ -13,6 +13,10 @@ final class AppController: ObservableObject {
     private var server: LocalServer?
 
     @Published var serverError: String?
+    /// The session you clicked. It follows whatever starts playing; clicking another row
+    /// selects it without interrupting, and Play or the hotkey then switches to it.
+    @Published var selectedSessionId: String?
+    private var followCurrent: AnyCancellable?
     @Published var accessibilityGranted = false
     @Published var kokoroVoices: [String] = KokoroEngine.isInstalled ? KokoroEngine.knownVoices : []
     let models = KokoroModelStore.shared
@@ -30,6 +34,7 @@ final class AppController: ObservableObject {
 
     init() {
         player.store = store
+        followCurrent = player.$current.sink { [weak self] r in self?.selectedSessionId = r?.sessionId }
         store.onWatchedReply = { [weak self] s in self?.watchedReplyArrived(s) }
         store.onRemoved = { [weak self] ids in
             ids.forEach { self?.player.removeFromQueue(sessionId: $0); self?.notifier.clear($0) }
@@ -177,6 +182,10 @@ final class AppController: ObservableObject {
     /// Play button and right Option tap. When idle it picks, in order: text you've
     /// highlighted, the session in the app you're looking at, then the queue.
     func hotkeyTap() {
+        // A session you clicked while something else was in the reader plays first.
+        if let sel = selectedSessionId, sel != player.current?.sessionId, store.session(sel)?.lastReply != nil {
+            return playSession(id: sel, bringForward: false)
+        }
         switch player.state {
         case .playing: player.pause()
         case .paused: player.resume()

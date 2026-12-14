@@ -10,6 +10,12 @@ struct PanelView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var models: KokoroModelStore = .shared
     @ObservedObject var shortcuts: ShortcutStore = .shared
+    @State private var showVolume = false
+
+    private var volumeSymbol: String {
+        settings.volume == 0 ? "speaker.slash.fill" : settings.volume < 0.5 ? "speaker.wave.1.fill"
+            : settings.volume <= 1 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+    }
 
     var body: some View {
         if settings.playerCollapsed { bar } else { full }
@@ -145,6 +151,14 @@ struct PanelView: View {
                 player.stop()
             }.disabled(player.state == .idle)
             Spacer(minLength: Design.Space.small)
+            PromptBackIconButton(symbol: volumeSymbol, title: "Volume \(Int((settings.volume * 100).rounded()))%") {
+                showVolume.toggle()
+            }
+            .popover(isPresented: $showVolume, arrowEdge: .bottom) {
+                VolumeSlider(settings: settings, player: player)
+                    .frame(width: 260)
+                    .padding(Design.Space.medium)
+            }
             Slider(value: $settings.speed, in: 1.0...2.0, step: 0.1) { editing in
                 if !editing { player.settingsChanged() }
             }
@@ -199,6 +213,8 @@ struct PanelView: View {
 
     private func sessionRow(_ session: TrackedSession) -> some View {
         SessionRow(session: session, isCurrent: player.current?.sessionId == session.id,
+                   isSelected: controller.selectedSessionId == session.id,
+                   onSelect: { controller.selectedSessionId = session.id },
                    isQueued: player.queue.contains { $0.sessionId == session.id },
                    onPlay: { controller.playSession(id: session.id, bringForward: true) },
                    onOpen: { SystemBridge.open(session) },
@@ -256,6 +272,8 @@ struct PanelView: View {
 struct SessionRow: View {
     let session: TrackedSession
     let isCurrent: Bool
+    let isSelected: Bool
+    let onSelect: () -> Void
     let isQueued: Bool
     let onPlay: () -> Void
     let onOpen: () -> Void
@@ -297,13 +315,19 @@ struct SessionRow: View {
             PromptBackIconButton(symbol: "archivebox", title: "Archive session", size: 27, action: onRemove)
         }
         .padding(Design.Space.small)
-        .modifier(PromptBackCard(fill: isCurrent ? Design.inset : Design.surface))
+        .modifier(PromptBackCard(fill: isSelected || isCurrent ? Design.inset : Design.surface))
         .overlay {
-            if isNew {
+            if isSelected {
+                RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.action, lineWidth: 2)
+                    .allowsHitTesting(false)
+            } else if isNew {
                 RoundedRectangle(cornerRadius: Design.Radius.card).strokeBorder(Design.newReply.opacity(0.55), lineWidth: 1.5)
                     .allowsHitTesting(false)
             }
         }
+        .contentShape(RoundedRectangle(cornerRadius: Design.Radius.card))
+        .onTapGesture(perform: onSelect) // selects only; Play or the hotkey starts it
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu { Button("Archive", action: onRemove) }
     }
 

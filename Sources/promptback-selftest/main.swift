@@ -157,5 +157,14 @@ check("transcript reply time", abs((dated.finalReplies.last?.date ?? .distantPas
       && dated.finalReplies.first?.date == nil)
 check("transcript prompts", dated.finalReplies.map(\.prompt) == ["first prompt", "second prompt"])
 
+// MARK: loudness
+
+let quiet: [Float] = [0.1, -0.2, 0.3]
+check("boost scales quiet samples", Loudness.boost(quiet, gain: 2) == [0.2, -0.4, 0.6])
+let loud = Loudness.boost([0.7, -0.9, 0.95], gain: 2)
+check("boost never clips", loud.allSatisfy { abs($0) < 1 } && loud[0] > 0.85 && loud[1] < -0.85)
+check("boost keeps order", loud[2] > loud[0])
+check("no boost at 100%", Loudness.boost(quiet, gain: 1) == quiet)
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

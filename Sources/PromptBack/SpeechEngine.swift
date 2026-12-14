@@ -54,6 +54,7 @@ final class AppleSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDelega
             let u = AVSpeechUtterance(string: sentences[i].text)
             u.voice = voice
             u.rate = rate
+            u.volume = Float(min(Settings.shared.volume, 1)) // Apple voices can't be boosted
             u.postUtteranceDelay = 0.05
             utteranceIndex[ObjectIdentifier(u)] = i
             synth.speak(u)
@@ -65,6 +66,7 @@ final class AppleSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDelega
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(identifier: voiceId)
         u.rate = Self.rate(for: speed)
+        u.volume = Float(min(Settings.shared.volume, 1))
         synth.speak(u)
     }
 

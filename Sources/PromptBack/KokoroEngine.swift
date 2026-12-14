@@ -56,7 +56,8 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
 
     // MARK: playback state (main thread)
 
-    private struct Clip { let audio: Data?; let duration: Double }
+    /// Raw samples, so the volume boost is applied when a sentence starts playing.
+    private struct Clip { let samples: [Float]?; let duration: Double }
 
     private var generation = 0               // changes when the text, voice or speed changes
     // What the background queue should still generate: sentences from `wantFrom` up to the
@@ -151,7 +152,7 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
         switch result {
         case .success(let samples):
             let duration = Double(samples.count) / Double(KokoroVoices.sampleRate)
-            clips[index] = Clip(audio: Self.wav(samples, sampleRate: KokoroVoices.sampleRate), duration: duration)
+            clips[index] = Clip(samples: samples, duration: duration)
         case .failure(let error):
             NSLog("PromptBack Kokoro error: \(error.localizedDescription)")
             if index == waitingFor, clips.isEmpty, playingIndex == nil {
@@ -159,7 +160,7 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
                 onFailure?("Kokoro couldn't speak: \(error.localizedDescription).")
                 return
             }
-            clips[index] = Clip(audio: nil, duration: 0) // skip this sentence
+            clips[index] = Clip(samples: nil, duration: 0) // skip this sentence
         }
         if waitingFor == index { playClip(index) }
     }
@@ -167,7 +168,12 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
     private func playClip(_ index: Int) {
         waitingFor = nil
         guard let clip = clips[index] else { waitingFor = index; return }
-        guard let data = clip.audio, let p = try? AVAudioPlayer(data: data) else { return advance(after: index) }
+        let volume = Settings.shared.volume
+        guard let samples = clip.samples,
+              let p = try? AVAudioPlayer(data: Self.wav(Loudness.boost(samples, gain: Float(max(volume, 1))),
+                                                        sampleRate: KokoroVoices.sampleRate))
+        else { return advance(after: index) }
+        p.volume = Float(min(volume, 1))
         player = p
         p.delegate = self
         playingIndex = index
@@ -248,6 +254,9 @@ final class KokoroEngine: NSObject, SpeechEngine, AVAudioPlayerDelegate {
     }
 
     func shutdown() { stop() }
+
+    /// Turning down applies at once; a boost above 100% applies from the next sentence.
+    func volumeChanged() { player?.volume = Float(min(Settings.shared.volume, 1)) }
 
     // MARK: audio
 

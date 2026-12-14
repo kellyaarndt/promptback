@@ -39,6 +39,10 @@ let seconds = Double(samples.count) / Double(KokoroVoices.sampleRate)
 print(String(format: "%@: %.1fs of audio in %.1fs (%.1fx faster than real time), memory %.0f MB",
              args[2], seconds, elapsed, seconds / elapsed, memoryMB()))
 
+let peak = samples.map(abs).max() ?? 0
+let rms = (samples.map { $0 * $0 }.reduce(0, +) / Float(max(samples.count, 1))).squareRoot()
+print(String(format: "level: peak %.2f, rms %.3f (1.0 is full scale)", peak, rms))
+
 let format = AVAudioFormat(standardFormatWithSampleRate: Double(KokoroVoices.sampleRate), channels: 1)!
 let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
 buffer.frameLength = AVAudioFrameCount(samples.count)

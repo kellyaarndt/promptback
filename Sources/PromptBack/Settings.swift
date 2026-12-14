@@ -36,6 +36,9 @@ final class Settings: ObservableObject {
     @Published var voiceId: String { didSet { d.set(voiceId, forKey: "voiceId") } }
     /// Playback speed multiplier, 1.0 to 2.0.
     @Published var speed: Double { didSet { d.set(speed, forKey: "speed") } }
+    /// PromptBack's own volume, 0 to 2 (200%), next to other audio like music. Above 1 the
+    /// voice is amplified; the Mac's master volume still applies on top.
+    @Published var volume: Double { didSet { d.set(volume, forKey: "volume") } }
     /// Mark every new session for a ding, not only ones you mark.
     @Published var watchAllNew: Bool { didSet { d.set(watchAllNew, forKey: "watchAllNew") } }
     /// Bring the session's app forward when you press Play on it.
@@ -65,6 +68,7 @@ final class Settings: ObservableObject {
     private init() {
         voiceId = d.string(forKey: "voiceId") ?? Settings.preferredDefaultVoice()
         speed = d.object(forKey: "speed") as? Double ?? 1.0
+        volume = d.object(forKey: "volume") as? Double ?? 1.0
         watchAllNew = d.object(forKey: "watchAllNew") as? Bool ?? false
         openSessionOnPlay = d.object(forKey: "openSessionOnPlay") as? Bool ?? true
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true

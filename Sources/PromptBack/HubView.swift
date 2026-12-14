@@ -332,6 +332,8 @@ struct SessionsPage: View {
                         ForEach(Array(group.sessions.enumerated()), id: \.element.id) { i, s in
                             if i > 0 { Divider() }
                             HistoryRow(session: s, isCurrent: player.current?.sessionId == s.id,
+                                       isSelected: controller.selectedSessionId == s.id,
+                                       onSelect: { controller.selectedSessionId = s.id },
                                        onPlay: { controller.playSession(id: s.id, bringForward: true) },
                                        onOpen: { SystemBridge.open(s) },
                                        onWatch: { store.setWatched(s.id, !s.watched) },
@@ -362,6 +364,8 @@ struct SessionsPage: View {
 struct HistoryRow: View {
     let session: TrackedSession
     let isCurrent: Bool
+    let isSelected: Bool
+    let onSelect: () -> Void
     let onPlay: () -> Void
     let onOpen: () -> Void
     let onWatch: () -> Void
@@ -399,7 +403,7 @@ struct HistoryRow: View {
         }
         // Actions float over the row's right edge on hover, so titles get the full width.
         .overlay(alignment: .topTrailing) {
-            if hovered || isCurrent {
+            if hovered || isCurrent || isSelected {
                 HStack(spacing: 2) {
                     PromptBackIconButton(symbol: "play.fill", title: "Play", size: 30, action: onPlay)
                         .disabled(session.lastReply == nil)
@@ -416,8 +420,13 @@ struct HistoryRow: View {
         }
         .padding(.horizontal, Design.Space.large)
         .padding(.vertical, Design.Space.large)
-        .background(hovered || isCurrent ? Design.canvas : isNew ? Design.newReply.opacity(0.06) : .clear)
+        .background(isSelected ? Design.inset : hovered || isCurrent ? Design.canvas : isNew ? Design.newReply.opacity(0.06) : .clear)
+        .overlay(alignment: .leading) {
+            if isSelected { Rectangle().fill(Design.action).frame(width: 3).allowsHitTesting(false) }
+        }
         .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect) // selects only; Play or the hotkey starts it
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .onHover { hovered = $0 }
         .contextMenu {
             Button("Play", action: onPlay).disabled(session.lastReply == nil)

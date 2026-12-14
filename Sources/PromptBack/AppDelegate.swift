@@ -25,9 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self = self else { return }
             self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
         }
-        controller.openSettings = { [weak self] in self?.showHub(.settings) }
+        controller.openSettings = { [weak self] in self?.showHub(.settings, expand: true) }
         controller.openHub = { [weak self] in self?.showHub(.home) }
-        controller.openHubPage = { [weak self] page in self?.showHub(page) }
+        controller.openHubPage = { [weak self] page in self?.showHub(page, expand: true) }
         controller.start()
         _ = LoginItem.shared // registers as a login item the first time
 
@@ -96,12 +96,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
-    @objc private func showSettingsAction() { showHub(.settings) }
+    @objc private func showSettingsAction() { showHub(.settings, expand: true) }
     @objc private func showHubAction() { showHub(.home) }
 
     /// The main window, laid out like Wispr Flow's hub. PromptBack shows a Dock icon only
     /// while it's open, and goes back to living in the menu bar when it closes.
-    private func showHub(_ page: HubPage) {
+    /// `expand` opens a folded hub, for when you asked for a specific page.
+    private func showHub(_ page: HubPage, expand: Bool = false) {
         hubNav.page = page
         if hubWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
@@ -122,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if controller.settings.hubCollapsed { applyHubCollapse(w, true, animate: false) }
         }
+        if expand, controller.settings.hubCollapsed { controller.setHubCollapsed?(false) }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         hubWindow?.makeKeyAndOrderFront(nil)

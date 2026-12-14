@@ -32,6 +32,8 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
 | Go to an earlier reply | Keep pressing ⏮: at the start of a reply it goes to the session's previous reply, and ⏭ past the last section goes to the next one. Earlier replies come from Claude Code's conversation file, so a new reply never takes away the one you were hearing |
 | Shrink a window | The chevron at the top right of the player or the hub folds it into a one-line bar with play and skip; the chevron on the bar opens it back up. Click the title in the bar to pick a session; each one opens a list of its replies, newest first, so you can play an earlier one |
+| Select a session | Click anywhere on its row. It's highlighted but doesn't interrupt what's playing; press Play or your hotkey to switch to it |
+| PromptBack's volume | The speaker in the player, or Voice > Volume: 0 to 200% next to your music and other sounds. Above 100% the voice itself is made louder |
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |

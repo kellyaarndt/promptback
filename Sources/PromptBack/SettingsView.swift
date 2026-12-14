@@ -188,6 +188,11 @@ struct VoicePage: View {
                     }
                 }
             }
+            HubSection(title: "Volume", subtitle: "PromptBack's voice next to your music and other sounds. Above 100% the voice itself is made louder.") {
+                HubCard {
+                    VolumeSlider(settings: settings, player: controller.player).frame(maxWidth: 360)
+                }
+            }
             PronunciationSection(player: controller.player)
             HubSection(title: "Speed", subtitle: "From 1x to 2x. Changes apply from the next sentence.") {
                 HubCard {
@@ -208,6 +213,26 @@ struct VoicePage: View {
     static func kokoroOrder(_ a: String, _ b: String) -> Bool {
         func rank(_ v: String) -> Int { ["bf", "bm", "af", "am"].firstIndex(of: String(v.prefix(2))) ?? 9 }
         return rank(a) != rank(b) ? rank(a) < rank(b) : a < b
+    }
+}
+
+/// 0 to 200%, used on the Voice page and in the player's volume popover.
+struct VolumeSlider: View {
+    @ObservedObject var settings: Settings
+    let player: Player
+
+    var body: some View {
+        HStack(spacing: Design.Space.small) {
+            Image(systemName: "speaker.fill").foregroundStyle(Design.muted).accessibilityHidden(true)
+            Slider(value: $settings.volume, in: 0...2, step: 0.05)
+                .onChange(of: settings.volume) { _, _ in player.volumeChanged() }
+                .accessibilityLabel("PromptBack volume")
+                .accessibilityValue("\(Int((settings.volume * 100).rounded())) percent")
+            Image(systemName: "speaker.wave.3.fill").foregroundStyle(Design.muted).accessibilityHidden(true)
+            Text("\(Int((settings.volume * 100).rounded()))%")
+                .font(Design.detail.monospacedDigit().weight(.semibold))
+                .frame(width: 40, alignment: .trailing)
+        }
     }
 }
 

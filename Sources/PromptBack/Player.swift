@@ -207,6 +207,12 @@ final class Player: ObservableObject, SpeechEngineDelegate {
         return (i + 1, r.sectionStarts.count)
     }
 
+    /// Turning down is immediate; Apple voices pick up a change from the next sentence.
+    func volumeChanged() {
+        kokoro.volumeChanged()
+        if !usesKokoro, state == .playing { jump(to: sentenceIndex) }
+    }
+
     /// Speed and voice changes apply from the current sentence.
     func settingsChanged() {
         if state == .playing { jump(to: sentenceIndex) }
