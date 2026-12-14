@@ -409,7 +409,8 @@ struct PlayerBar: View {
         }
         ForEach(Array(newestFirst.enumerated()), id: \.element.id) { i, item in
             let playing = player.current?.sessionId == s.id && player.current?.replyKey == item.key
-            let name = i == 0 ? "Latest: \(item.preview)" : "\(items.count - i). \(item.preview)"
+            let when = item.date.map(Self.replyTime) ?? (i == 0 ? "Latest" : "Reply \(items.count - i)")
+            let name = "\(when)  ·  \(item.preview)"
             Button {
                 controller.playReply(sessionId: s.id, item)
             } label: {
@@ -420,6 +421,15 @@ struct PlayerBar: View {
         if items.count > 20 {
             Text("Older replies: press back at the start of a reply")
         }
+    }
+
+    /// "2:14 PM" today, "Yesterday 2:14 PM", then "Dec 12, 2:14 PM".
+    static func replyTime(_ date: Date) -> String {
+        let cal = Calendar.current
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if cal.isDateInToday(date) { return time }
+        if cal.isDateInYesterday(date) { return "Yesterday \(time)" }
+        return date.formatted(.dateTime.month(.abbreviated).day()) + ", " + time
     }
 
     private var stateLabel: String {

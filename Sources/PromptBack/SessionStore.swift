@@ -27,6 +27,7 @@ struct ReplyItem: Identifiable {
     let key: String
     let text: String
     let preview: String  // the opening words, cleaned for display
+    let date: Date?
 }
 
 /// Extra context the hook script adds from its environment.
@@ -65,7 +66,7 @@ final class SessionStore: ObservableObject {
             var lists: [String: [ReplyItem]] = [:]
             for s in snapshot {
                 lists[s.id] = Self.replies(of: s).enumerated().map { i, r in
-                    ReplyItem(id: "\(i)-\(r.key)", key: r.key, text: r.text, preview: Self.preview(r.text))
+                    ReplyItem(id: "\(i)-\(r.key)", key: r.key, text: r.text, preview: Self.preview(r.text), date: r.date)
                 }
             }
             DispatchQueue.main.async { self?.history.merge(lists) { _, new in new } }
@@ -171,23 +172,24 @@ final class SessionStore: ObservableObject {
     /// Every final reply in the session, oldest first, as (reply key, markdown). Earlier
     /// replies come from Claude Code's conversation file; the newest is the one the Stop
     /// hook delivered, so it's there even if the file can't be read.
-    func replies(for id: String) -> [(key: String, text: String)] {
+    func replies(for id: String) -> [(key: String, text: String, date: Date?)] {
         guard let s = session(id) else { return [] }
         return Self.replies(of: s)
     }
 
     /// Works on a copy of the session, so it's safe off the main thread.
-    static func replies(of s: TrackedSession) -> [(key: String, text: String)] {
-        var list: [(key: String, text: String)] = []
+    static func replies(of s: TrackedSession) -> [(key: String, text: String, date: Date?)] {
+        var list: [(key: String, text: String, date: Date?)] = []
         if let tp = s.transcriptPath {
-            list = transcriptReplies(tp).map { (SessionRules.replyKey($0), $0) }
+            list = transcriptReplies(tp).map { (SessionRules.replyKey($0.text), $0.text, $0.date) }
         }
         if let last = s.lastReply, let key = s.replyKey {
             if let i = list.lastIndex(where: { $0.key == key }) { list = Array(list.prefix(through: i)) }
-            else { list.append((key, last)) }
+            else { list.append((key, last, s.updatedAt)) }
         }
         return list
     }
+
     func session(_ id: String) -> TrackedSession? { sessions.first { $0.id == id } }
 
     /// Sessions shown by an app, most recent first.
@@ -200,10 +202,10 @@ final class SessionStore: ObservableObject {
     private static var transcripts: [String: (reader: TranscriptReplies, offset: UInt64)] = [:]
     private static let transcriptLock = NSLock()
 
-    private static func transcriptReplies(_ path: String) -> [String] {
+    private static func transcriptReplies(_ path: String) -> [(text: String, date: Date?)] {
         transcriptLock.lock(); defer { transcriptLock.unlock() }
         var entry = transcripts[path] ?? (TranscriptReplies(), 0)
-        guard let handle = FileHandle(forReadingAtPath: path) else { return entry.reader.replies }
+        guard let handle = FileHandle(forReadingAtPath: path) else { return entry.reader.datedReplies }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
         if size < entry.offset { entry = (TranscriptReplies(), 0) } // the file was rewritten
@@ -212,7 +214,7 @@ final class SessionStore: ObservableObject {
             if let data = try? handle.readToEnd() { entry.offset += UInt64(entry.reader.feed(data)) }
         }
         transcripts[path] = entry
-        return entry.reader.replies
+        return entry.reader.datedReplies
     }
 
     private func mutate(_ id: String, _ f: (inout TrackedSession) -> Void) {

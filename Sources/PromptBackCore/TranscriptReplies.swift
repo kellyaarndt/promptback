@@ -10,13 +10,28 @@ import Foundation
 /// compaction summaries don't start turns. Feed it lines as the file grows: conversation
 /// files reach tens of megabytes, so only new lines are read.
 public struct TranscriptReplies {
-    private var turns: [String?] = []
+    private var turns: [(text: String, date: Date?)?] = []
     private var lastMessageId: String?
 
     public init() {}
 
     /// Final replies so far, oldest first. The last one may belong to a turn still running.
-    public var replies: [String] { turns.compactMap { $0 } }
+    public var replies: [String] { turns.compactMap { $0?.text } }
+
+    /// Final replies with when each was written (from the entry's timestamp, when present).
+    public var datedReplies: [(text: String, date: Date?)] { turns.compactMap { $0 } }
+
+    private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let iso = ISO8601DateFormatter()
+
+    static func date(_ value: Any?) -> Date? {
+        guard let s = value as? String else { return nil }
+        return isoFractional.date(from: s) ?? iso.date(from: s)
+    }
 
     public static func finalReplies(jsonl: String) -> [String] {
         var t = TranscriptReplies()
@@ -67,10 +82,11 @@ public struct TranscriptReplies {
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
             // One message can arrive as several entries; join their text.
             let id = message["id"] as? String
+            let date = Self.date(entry["timestamp"])
             if let id, id == lastMessageId, let earlier = turns[turns.count - 1] {
-                turns[turns.count - 1] = earlier + text
+                turns[turns.count - 1] = (earlier.text + text, date ?? earlier.date)
             } else {
-                turns[turns.count - 1] = text
+                turns[turns.count - 1] = (text, date)
             }
             lastMessageId = id
         default:
