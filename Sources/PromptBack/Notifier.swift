@@ -1,7 +1,7 @@
 import AppKit
 import UserNotifications
 
-/// The ding plus a macOS notification with a Play button.
+/// For a followed session's reply: a sound plus a macOS notification with a Play button.
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     var onPlay: ((String) -> Void)? // session id
 

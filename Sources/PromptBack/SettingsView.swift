@@ -295,10 +295,10 @@ struct GeneralSettingsPage: View {
                     .frame(maxWidth: 360)
                 }
             }
-            HubSection(title: "Sessions", subtitle: "When PromptBack dings and what Play does.") {
+            HubSection(title: "Sessions", subtitle: "When a session you follow gets a reply, PromptBack queues it, shows the player, notifies you and starts its summary.") {
                 HubCard {
-                    Toggle("Mark every new session to ding", isOn: $settings.watchAllNew)
-                    Toggle("Play a ding sound", isOn: $settings.playDing)
+                    Toggle("Follow every new session", isOn: $settings.watchAllNew)
+                    Toggle("Play a sound when a followed session replies", isOn: $settings.playDing)
                     Toggle("Bring the session forward when I press Play", isOn: $settings.openSessionOnPlay)
                     Toggle("Pause when the microphone turns on or right Command is pressed", isOn: $settings.pauseOnMic)
                 }

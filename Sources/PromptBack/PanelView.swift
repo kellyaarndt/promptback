@@ -224,7 +224,7 @@ struct PanelView: View {
                 Text("Sessions").font(Design.section)
                 Spacer()
                 if !visibleSessions.isEmpty {
-                    Text("Bell or #listen to mark a session").font(Design.detail).foregroundStyle(Design.muted)
+                    Text("Bell or #listen to follow a session").font(Design.detail).foregroundStyle(Design.muted)
                 }
             }
             ScrollView {
@@ -398,7 +398,7 @@ struct SessionRow: View {
             }
             Spacer(minLength: Design.Space.xSmall)
             PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
-                                 title: session.watched ? "Unmark session" : "Mark session to ding",
+                                 title: session.watched ? "Unfollow session" : "Follow session",
                                  kind: session.watched ? .secondary : .quiet, size: 27, action: onWatch)
             PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 27, action: onOpen)
             PromptBackIconButton(symbol: "play.fill", title: "Play session", size: 27, action: onPlay)

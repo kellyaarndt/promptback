@@ -2,7 +2,7 @@
 
 PromptBack reads AI replies aloud on your Mac, so you can listen instead of reading.
 
-When a Claude Code session you've marked finishes, PromptBack dings. One tap of the right Option key plays the reply's final answer, skipping Claude's step-by-step narration, and brings that session to the front. The reply shows in a floating panel with the current sentence and word highlighted, so you can read along. Audio keeps playing while you work in other apps.
+When a Claude Code session you follow finishes, PromptBack chimes and queues the reply. One tap of the right Option key plays the reply's final answer, skipping Claude's step-by-step narration, and brings that session to the front. The reply shows in a floating panel with the current sentence and word highlighted, so you can read along. Audio keeps playing while you work in other apps.
 
 It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac, so it's free, works offline, and your text never leaves your Mac.
 
@@ -11,7 +11,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 ## What it does
 
 - **Watches your Claude Code sessions**, including several at once, through Claude Code's hooks.
-- **Dings when a marked session finishes.** Mark a session with the bell in the panel, or add `#listen` anywhere in your prompt. Finished replies queue up in order.
+- **Follows the sessions you choose.** Follow a session with the bell in the player, or add `#listen` anywhere in your prompt (or turn on "Follow every new session"). When one finishes, PromptBack chimes, notifies you, shows the player, starts the summary and queues the reply.
 - **Plays the final answer only.** Claude Code hands over just its final message, and PromptBack strips markdown, skips code blocks, drops URLs and summarizes tables before speaking.
 - **Read-along highlighting.** The sentence being read is shaded and the current word is brighter. Click any sentence to jump there.
 - **Speed from 1x to 2x**, plus sentence skip back and forward.
@@ -27,7 +27,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Play or pause | Tap **right Option**, or the play button in the panel |
 | Stop | Double-tap **right Option** |
 | Read highlighted text | Select text in any app, then tap **right Option** |
-| Mark a session to ding | Bell icon in the panel, or put `#listen` in your prompt |
+| Follow a session | Bell icon on its row, or put `#listen` in your prompt. Settings > "Follow every new session" follows them all |
 | Skip a sentence | ⏪ and ⏩ in the panel |
 | Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
 | Go to an earlier reply | Keep pressing ⏮: at the start of a reply it goes to the session's previous reply, and ⏭ past the last section goes to the next one. Earlier replies come from Claude Code's conversation file, so a new reply never takes away the one you were hearing |

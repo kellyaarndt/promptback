@@ -14,7 +14,7 @@ curl -s http://127.0.0.1:47823/health
 2. Send a prompt with `#listen` in it, for example: `Explain what a hash map is in four sentences #listen`
 3. Switch to another app, such as Chrome, while Claude works.
 
-Expected: when Claude finishes, you hear a ding, a notification appears, and the PromptBack panel shows the session with a green dot and "queued · unheard". The panel appears without taking focus from the app you're in.
+Expected: when Claude finishes, you hear a chime, a notification appears, and the player shows the session with an orange dot, a "New reply" pill and "Queued". The player appears without taking focus from the app you're in.
 
 ## 2. Play brings the session forward and reads the final answer
 
@@ -55,12 +55,12 @@ Start a reply playing, then switch to Chrome and work there. Expected: audio con
 
 Expected: it resumes at the sentence where you paused.
 
-## 6. Mark sessions without #listen
+## 6. Follow sessions without #listen
 
-1. Start a new session and send a prompt without `#listen`. It appears in the panel with an empty bell.
+1. Turn off Settings > "Follow every new session", then start a new session and send a prompt without `#listen`. It appears in the player with an empty bell.
 2. Click the bell before Claude finishes.
 
-Expected: it dings when done. Sessions you don't mark never ding, but you can still play them from the panel.
+Expected: it chimes when done. Sessions you don't follow never chime or queue, but you can still play them from the panel.
 
 ## 7. Queue
 

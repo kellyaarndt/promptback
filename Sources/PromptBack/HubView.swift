@@ -240,7 +240,7 @@ struct NowPlayingCard: View {
                 }
             } else {
                 Text("Listen to your AI replies").font(.system(size: 28, weight: .regular, design: .serif))
-                Text("Add #listen to a prompt and PromptBack dings when it's done. \(shortcutHint)")
+                Text("Follow a session (the bell, or #listen in a prompt) and PromptBack tells you when Claude replies. \(shortcutHint)")
                     .font(.system(size: 15)).opacity(0.85)
                 HStack {
                     Spacer()
@@ -426,7 +426,7 @@ struct HistoryRow: View {
                         .disabled(session.lastReply == nil)
                     PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 30, action: onOpen)
                     PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
-                                         title: session.watched ? "Unmark session" : "Mark session to ding", size: 30, action: onWatch)
+                                         title: session.watched ? "Unfollow session" : "Follow session", size: 30, action: onWatch)
                     PromptBackIconButton(symbol: "archivebox", title: "Archive", size: 30, action: onArchive)
                 }
                 .padding(3)
@@ -455,7 +455,7 @@ struct HistoryRow: View {
         .contextMenu {
             Button("Play", action: onPlay).disabled(session.lastReply == nil)
             Button("Open in \(session.host.label)", action: onOpen)
-            Button(session.watched ? "Unmark" : "Mark to ding", action: onWatch)
+            Button(session.watched ? "Unfollow" : "Follow", action: onWatch)
             Button("Archive", action: onArchive)
         }
     }

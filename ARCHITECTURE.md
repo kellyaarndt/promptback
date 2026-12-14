@@ -38,7 +38,7 @@ Built with Swift Package Manager rather than an Xcode project, so contributors o
 
 1. Claude Code fires `UserPromptSubmit`. The hook forwards it with `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_HOST_SESSION_ID`, `TERM_PROGRAM` and the TTY as headers. PromptBack marks the session running, titles it from the prompt, and marks it watched if the prompt has `#listen`.
 2. Claude Code fires `Stop` with `last_assistant_message`, the final reply text without tool narration ([hooks reference](https://code.claude.com/docs/en/hooks.md)). PromptBack stores it as unheard.
-3. If the session is watched: ding, a macOS notification with a Play button, the panel appears without taking focus, and the reply joins the queue.
+3. If the session is followed (internally `watched`): a sound, a macOS notification with a Play button, the panel appears without taking focus, and the reply joins the queue.
 4. Play cleans the markdown (`SpeechText`), splits sentences (`SentenceSplitter`, NaturalLanguage framework) and queues one utterance per sentence. `AVSpeechSynthesizer` reports each word's range, which drives the highlight.
 5. Pressing Play on a notification or panel row also brings the session forward. Replies that auto-advance from the queue don't, so you can keep working in another app.
 

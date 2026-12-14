@@ -39,7 +39,7 @@ final class Settings: ObservableObject {
     /// PromptBack's own volume, 0 to 2 (200%), next to other audio like music. Above 1 the
     /// voice is amplified; the Mac's master volume still applies on top.
     @Published var volume: Double { didSet { d.set(volume, forKey: "volume") } }
-    /// Mark every new session for a ding, not only ones you mark.
+    /// Follow every new session, not only ones you follow with the bell or #listen.
     @Published var watchAllNew: Bool { didSet { d.set(watchAllNew, forKey: "watchAllNew") } }
     /// Bring the session's app forward when you press Play on it.
     @Published var openSessionOnPlay: Bool { didSet { d.set(openSessionOnPlay, forKey: "openSessionOnPlay") } }
