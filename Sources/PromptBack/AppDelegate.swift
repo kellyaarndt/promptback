@@ -193,6 +193,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.applyPanelCollapse(w, c, toCorner: c)
         }
         if controller.settings.playerCollapsed {
+            // A bar you resized before quitting keeps that width.
+            if panel.frame.height <= PromptBackDesign.panelBarHeight + 40 {
+                UserDefaults.standard.set(Double(panel.frame.width), forKey: "playerBarWidth")
+            }
             applyPanelCollapse(panel, true, animate: false)
             return
         }
@@ -211,8 +215,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Folds the player into its bar or opens it back up. Folding with `toCorner` (when
     /// you press the chevron or the shortcut) sends the bar to the screen's top-right
-    /// corner; otherwise it keeps the window's top edge, as opening does. The full size
-    /// is remembered under `key`.
+    /// corner; otherwise it keeps the window's top edge, as opening does. Both keep the
+    /// right edge. The open size is remembered under `key`, the bar's width separately.
     private func applyCollapse(_ w: NSWindow, collapsed: Bool, key: String, fullMin: NSSize,
                                toCorner: Bool = false, animate: Bool = true) {
         let d = PromptBackDesign.self
@@ -223,9 +227,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.standardWindowButton(b)?.isHidden = collapsed
         }
         var f = w.frame
-        let top = f.maxY
+        let top = f.maxY, right = f.maxX
+        let barWidthKey = "playerBarWidth"
         if collapsed {
             if f.height > d.panelBarHeight + 40 { UserDefaults.standard.set(NSStringFromRect(f), forKey: key) }
+            // The bar keeps its own width (you can resize it), narrower than the open player by default.
+            let barWidth = UserDefaults.standard.double(forKey: barWidthKey)
+            f.size.width = max(barWidth > 0 ? barWidth : 584, d.panelWidth)
+            f.origin.x = right - f.width
             // Content sizes exclude the hidden title bar; the bar draws under it.
             let titlebar = max(w.frame.height - w.contentLayoutRect.height, 0)
             let content = max(d.panelBarHeight - titlebar, 1)
@@ -233,10 +242,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.contentMaxSize = NSSize(width: 10_000, height: content)
             f.size.height = d.panelBarHeight
         } else {
+            if f.height <= d.panelBarHeight + 40 { UserDefaults.standard.set(Double(f.width), forKey: barWidthKey) }
             w.contentMaxSize = NSSize(width: 10_000, height: 10_000)
             w.contentMinSize = fullMin
             let saved = UserDefaults.standard.string(forKey: key).map(NSRectFromString) ?? .zero
             f.size.height = max(saved.height > 0 ? saved.height : 620, fullMin.height)
+            f.size.width = max(saved.width > 0 ? saved.width : 520, fullMin.width)
+            f.origin.x = right - f.width // grow leftward, so a bar in the corner opens on screen
         }
         f.origin.y = top - f.height
         if collapsed, toCorner, let screen = (w.screen ?? NSScreen.main)?.visibleFrame {

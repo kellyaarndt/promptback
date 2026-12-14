@@ -67,7 +67,9 @@ struct PanelView: View {
             .contentShape(Rectangle())
             .onHover { inside in inside ? NSCursor.resizeUpDown.push() : NSCursor.pop() }
             .gesture(
-                DragGesture(minimumDistance: 1)
+                // Measured against the screen: the handle moves as the transcript resizes, and
+                // measuring against the handle itself made it shake.
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { g in
                         let start = dragStartHeight ?? min(max(readerHeight, 145), maxReader)
                         dragStartHeight = start
