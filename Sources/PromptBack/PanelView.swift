@@ -414,7 +414,10 @@ struct PlayerBar: View {
             Button {
                 controller.playReply(sessionId: s.id, item)
             } label: {
-                if playing { Label(name, systemImage: "checkmark") } else { Text(name) }
+                // A second Text becomes the menu item's subtitle: the prompt that asked for it.
+                if playing { Image(systemName: "checkmark") }
+                Text(name)
+                if !item.prompt.isEmpty { Text("You: \(item.prompt)") }
             }
             if i == 0 && newestFirst.count > 1 { Divider() }
         }

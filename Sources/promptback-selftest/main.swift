@@ -145,7 +145,7 @@ let transcript = [
     #"{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"continued."}]}}"#,
     #"{"type":"assistant","isSidechain":true,"message":{"id":"s1","content":[{"type":"text","text":"sub-agent chatter"}]}}"#,
     #"{"type":"queue-operation","operation":"enqueue"}"#,
-    #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"second prompt"}]}}"#,
+    #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"<system-reminder>ignore me</system-reminder>second\n  prompt"}]}}"#,
     #"{"type":"assistant","timestamp":"2026-12-14T15:04:05.123Z","message":{"id":"m3","content":[{"type":"text","text":"Second answer."}]}}"#,
     #"{"type":"user","isMeta":true,"message":{"role":"user","content":"meta note"}}"#,
     #"{"type":"user","message":{"role":"user","content":"interrupted prompt"}}"#,
@@ -153,8 +153,9 @@ let transcript = [
 check("transcript final replies", TranscriptReplies.finalReplies(jsonl: transcript) == ["First answer, continued.", "Second answer."])
 var dated = TranscriptReplies(); dated.feed(Data((transcript + "\n").utf8))
 let expected = ISO8601DateFormatter().date(from: "2026-12-14T15:04:05Z")!.addingTimeInterval(0.123)
-check("transcript reply time", abs((dated.datedReplies.last?.date ?? .distantPast).timeIntervalSince(expected)) < 0.01
-      && dated.datedReplies.first?.date == nil)
+check("transcript reply time", abs((dated.finalReplies.last?.date ?? .distantPast).timeIntervalSince(expected)) < 0.01
+      && dated.finalReplies.first?.date == nil)
+check("transcript prompts", dated.finalReplies.map(\.prompt) == ["first prompt", "second prompt"])
 
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

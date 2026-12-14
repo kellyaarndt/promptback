@@ -10,16 +10,37 @@ import Foundation
 /// compaction summaries don't start turns. Feed it lines as the file grows: conversation
 /// files reach tens of megabytes, so only new lines are read.
 public struct TranscriptReplies {
-    private var turns: [(text: String, date: Date?)?] = []
+    /// A final reply, the prompt that asked for it, and when the reply was written.
+    public struct Reply {
+        public let prompt: String
+        public let text: String
+        public let date: Date?
+    }
+
+    private var turns: [(prompt: String, reply: (text: String, date: Date?)?)] = []
     private var lastMessageId: String?
 
     public init() {}
 
     /// Final replies so far, oldest first. The last one may belong to a turn still running.
-    public var replies: [String] { turns.compactMap { $0?.text } }
+    public var replies: [String] { finalReplies.map(\.text) }
 
-    /// Final replies with when each was written (from the entry's timestamp, when present).
-    public var datedReplies: [(text: String, date: Date?)] { turns.compactMap { $0 } }
+    /// Final replies with their prompts and times, oldest first.
+    public var finalReplies: [Reply] {
+        turns.compactMap { t in t.reply.map { Reply(prompt: t.prompt, text: $0.text, date: $0.date) } }
+    }
+
+    /// The prompt as you'd recognize it: tagged blocks the app adds (command output,
+    /// reminders) removed and whitespace collapsed.
+    static func promptText(_ content: Any?) -> String {
+        let raw: String
+        if let s = content as? String { raw = s }
+        else if let blocks = content as? [[String: Any]] {
+            raw = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined(separator: " ")
+        } else { raw = "" }
+        let untagged = raw.replacingOccurrences(of: #"<([a-zA-Z][\w-]*)[^>]*>[\s\S]*?</\1>"#, with: " ", options: .regularExpression)
+        return untagged.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
 
     private static let isoFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -75,7 +96,7 @@ public struct TranscriptReplies {
             guard entry["isMeta"] as? Bool != true, entry["isCompactSummary"] as? Bool != true else { return }
             let typed = content is String
                 || ((content as? [[String: Any]])?.contains { $0["type"] as? String == "text" } ?? false)
-            if typed { turns.append(nil); lastMessageId = nil }
+            if typed { turns.append((Self.promptText(content), nil)); lastMessageId = nil }
         case "assistant":
             guard !turns.isEmpty, let blocks = content as? [[String: Any]] else { return }
             let text = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
@@ -83,10 +104,11 @@ public struct TranscriptReplies {
             // One message can arrive as several entries; join their text.
             let id = message["id"] as? String
             let date = Self.date(entry["timestamp"])
-            if let id, id == lastMessageId, let earlier = turns[turns.count - 1] {
-                turns[turns.count - 1] = (earlier.text + text, date ?? earlier.date)
+            let last = turns.count - 1
+            if let id, id == lastMessageId, let earlier = turns[last].reply {
+                turns[last].reply = (earlier.text + text, date ?? earlier.date)
             } else {
-                turns[turns.count - 1] = (text, date)
+                turns[last].reply = (text, date)
             }
             lastMessageId = id
         default:
