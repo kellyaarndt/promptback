@@ -31,10 +31,11 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | Skip a sentence | ⏪ and ⏩ in the panel |
 | Skip a section | ⏮ and ⏭ in the panel. Sections follow the reply's headings, or its paragraphs when it has none. ⏮ restarts the current section, then goes to the previous one |
 | Go to an earlier reply | Keep pressing ⏮: at the start of a reply it goes to the session's previous reply, and ⏭ past the last section goes to the next one. Earlier replies come from Claude Code's conversation file, so a new reply never takes away the one you were hearing |
-| Shrink a window | Both windows start as one-line bars with play and skip. The chevron on a bar opens it; the chevron at the top right folds it back. Click the title in the bar to pick a session; each one opens a list of its replies, newest first, so you can play an earlier one |
+| Shrink a window | Both windows start as one-line bars with play and skip. The chevron on a bar opens it; the chevron at the top right folds it back and sends the bar to the screen's top-right corner. Drag a bar anywhere from there. Click the title in a bar or the open player to pick a session Click the title in the bar to pick a session; each one opens a list of its replies, newest first, so you can play an earlier one |
 | Select a session | Click anywhere on its row. It's highlighted and opens its TL;DR (3 to 5 points and whether it's worth a listen, written on your Mac by Apple Intelligence) and its prompts as chapters; click a chapter to hear the reply to that prompt. Clicking doesn't interrupt what's playing; press Play or your hotkey to switch to it |
 | PromptBack's volume | The speaker in the player, or Voice > Volume: 0 to 200% next to your music and other sounds. Above 100% the voice itself is made louder |
 | Jump to a sentence | Click it in the panel; playback continues from there |
+| Transcript or sessions longer | Drag the handle above Sessions in the open player: up for a longer sessions list, down for a longer transcript. Double-click it to reset |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
 | See what's queued | Click "N queued" at the top of the player, or the count on the bar: play any queued reply now, remove it, or clear the queue |

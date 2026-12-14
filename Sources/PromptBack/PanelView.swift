@@ -26,12 +26,23 @@ struct PanelView: View {
         PlayerBar(controller: controller, player: player, store: store) { controller.setPlayerCollapsed?(false) }
     }
 
+    /// Height of the sessions list, set by dragging the handle above it; the transcript
+    /// gets the rest of the window.
+    @AppStorage("playerSessionsHeight") private var sessionsHeight: Double = 198
+    @State private var dragStartHeight: Double?
+
     private var full: some View {
-        VStack(spacing: Design.Space.medium) {
-            header
-            reader
-            controls
-            sessionsAndNotices
+        GeometryReader { geo in
+            // Leave the header, the transcript's minimum, the controls and padding their room.
+            let maxSessions = max(Double(geo.size.height) - 430, 90)
+            VStack(spacing: Design.Space.medium) {
+                header
+                reader
+                controls
+                splitHandle(maxSessions: maxSessions)
+                sessionsAndNotices
+                    .frame(height: CGFloat(min(max(sessionsHeight, 90), maxSessions)) + 30, alignment: .top)
+            }
         }
         .padding(.horizontal, Design.Space.large)
         .padding(.top, Design.Space.xxLarge)
@@ -41,6 +52,31 @@ struct PanelView: View {
         .foregroundStyle(Design.text)
         .tint(Design.action)
         .font(Design.body)
+    }
+
+    /// Drag up for a longer sessions list, down for a longer transcript. Double-click
+    /// goes back to the default split.
+    private func splitHandle(maxSessions: Double) -> some View {
+        Capsule()
+            .fill(Design.border)
+            .frame(width: 44, height: 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: 12)
+            .contentShape(Rectangle())
+            .onHover { inside in inside ? NSCursor.resizeUpDown.push() : NSCursor.pop() }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { g in
+                        let start = dragStartHeight ?? min(max(sessionsHeight, 90), maxSessions)
+                        dragStartHeight = start
+                        sessionsHeight = min(max(start - Double(g.translation.height), 90), maxSessions)
+                    }
+                    .onEnded { _ in dragStartHeight = nil }
+            )
+            .onTapGesture(count: 2) { sessionsHeight = 198 }
+            .padding(.vertical, -Design.Space.xSmall)
+            .help("Drag to make the sessions list or the transcript longer")
+            .accessibilityLabel("Resize sessions list")
     }
 
     private var header: some View {
@@ -56,6 +92,8 @@ struct PanelView: View {
                 controller.setPlayerCollapsed?(true)
             }
         }
+        .contentShape(Rectangle())
+        .gesture(WindowDragGesture()) // the header moves the window
     }
 
     @ViewBuilder private var reader: some View {
@@ -74,7 +112,7 @@ struct PanelView: View {
                                 .foregroundStyle(Design.muted)
                         }
                     }
-                    Text(reply.title).font(Design.section).lineLimit(2)
+                    SessionPicker(controller: controller, player: player, store: store, font: Design.section, lineLimit: 2)
                     Text(readerContext(reply)).font(Design.detail).foregroundStyle(Design.muted)
                 }
                 .padding(Design.Space.medium)
@@ -99,6 +137,7 @@ struct PanelView: View {
                     .font(Design.body)
                     .foregroundStyle(Design.muted)
                     .multilineTextAlignment(.center)
+                SessionPicker(controller: controller, player: player, store: store)
             }
             .padding(Design.Space.large)
             .frame(maxWidth: .infinity, minHeight: 145, maxHeight: .infinity)
@@ -203,8 +242,7 @@ struct PanelView: View {
                     warnings
                 }
             }
-            .frame(maxHeight: 198)
-            .layoutPriority(1)
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -396,7 +434,7 @@ struct PlayerBar: View {
         HStack(spacing: Design.Space.small) {
             PromptBackBrandMark()
             VStack(alignment: .leading, spacing: 1) {
-                sessionMenu
+                SessionPicker(controller: controller, player: player, store: store)
                 Text(player.current.map { "\(stateLabel)  ·  \(player.context(for: $0))" } ?? "PromptBack")
                     .font(Design.detail).foregroundStyle(Design.muted).lineLimit(1)
             }
@@ -421,67 +459,6 @@ struct PlayerBar: View {
         .foregroundStyle(Design.text)
         .tint(Design.action)
         .font(Design.body)
-    }
-
-    /// The title doubles as a session picker: choose one to play its latest reply.
-    private var sessionMenu: some View {
-        let sessions = store.sessions.filter { $0.lastReply != nil }
-        return Menu {
-            if sessions.isEmpty { Text("No replies yet") }
-            ForEach(sessions) { s in
-                Menu {
-                    replyItems(s)
-                } label: {
-                    if s.id == player.current?.sessionId {
-                        Label(s.title, systemImage: "checkmark")
-                    } else if !s.heard {
-                        Label(s.title + "  (new reply)", systemImage: "circle.fill")
-                    } else {
-                        Text(s.title)
-                    }
-                } primaryAction: {
-                    controller.playSession(id: s.id, bringForward: false)
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(player.current?.title ?? "Choose a session").font(Design.body.weight(.semibold)).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Design.muted)
-            }
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel("Choose a session to play")
-    }
-
-    /// A session's replies, newest first. Before the background read finishes, only the
-    /// newest (always known) is listed.
-    @ViewBuilder private func replyItems(_ s: TrackedSession) -> some View {
-        let items = store.history[s.id] ?? []
-        let newestFirst = Array(items.reversed().prefix(20))
-        if newestFirst.isEmpty {
-            Button("Latest reply") { controller.playSession(id: s.id, bringForward: false) }
-        }
-        ForEach(Array(newestFirst.enumerated()), id: \.element.id) { i, item in
-            let playing = player.current?.sessionId == s.id && player.current?.replyKey == item.key
-            let when = item.date.map(Self.replyTime) ?? (i == 0 ? "Latest" : "Reply \(items.count - i)")
-            let name = "\(when)  ·  \(item.preview)"
-            Button {
-                controller.playReply(sessionId: s.id, item)
-            } label: {
-                // A second Text becomes the menu item's subtitle: the prompt that asked for it.
-                if playing { Image(systemName: "checkmark") }
-                Text(name)
-                if !item.prompt.isEmpty { Text("You: \(item.prompt)") }
-            }
-            if i == 0 && newestFirst.count > 1 { Divider() }
-        }
-        if items.count > 20 {
-            Text("Older replies: press back at the start of a reply")
-        }
     }
 
     /// "2:14 PM" today, "Yesterday 2:14 PM", then "Dec 12, 2:14 PM".
@@ -548,4 +525,76 @@ struct QueueMenu: View {
             .accessibilityLabel("\(player.queue.count) queued")
         }
     }
+}
+
+/// A session's title that doubles as a picker: each session opens its replies, newest
+/// first, with times and the prompts that asked for them. Used on the bars and in the
+/// open player's reader.
+struct SessionPicker: View {
+    @ObservedObject var controller: AppController
+    @ObservedObject var player: Player
+    @ObservedObject var store: SessionStore
+    var font: Font = Design.body.weight(.semibold)
+    var lineLimit = 1
+
+    var body: some View {
+        let sessions = store.sessions.filter { $0.lastReply != nil }
+        return Menu {
+            if sessions.isEmpty { Text("No replies yet") }
+            ForEach(sessions) { s in
+                Menu {
+                    replyItems(s)
+                } label: {
+                    if s.id == player.current?.sessionId {
+                        Label(s.title, systemImage: "checkmark")
+                    } else if !s.heard {
+                        Label(s.title + "  (new reply)", systemImage: "circle.fill")
+                    } else {
+                        Text(s.title)
+                    }
+                } primaryAction: {
+                    controller.playSession(id: s.id, bringForward: false)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(player.current?.title ?? "Choose a session").font(font).lineLimit(lineLimit).multilineTextAlignment(.leading)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Design.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel("Choose a session to play")
+    }
+
+    /// A session's replies, newest first. Before the background read finishes, only the
+    /// newest (always known) is listed.
+    @ViewBuilder private func replyItems(_ s: TrackedSession) -> some View {
+        let items = store.history[s.id] ?? []
+        let newestFirst = Array(items.reversed().prefix(20))
+        if newestFirst.isEmpty {
+            Button("Latest reply") { controller.playSession(id: s.id, bringForward: false) }
+        }
+        ForEach(Array(newestFirst.enumerated()), id: \.element.id) { i, item in
+            let playing = player.current?.sessionId == s.id && player.current?.replyKey == item.key
+            let when = item.date.map(PlayerBar.replyTime) ?? (i == 0 ? "Latest" : "Reply \(items.count - i)")
+            let name = "\(when)  ·  \(item.preview)"
+            Button {
+                controller.playReply(sessionId: s.id, item)
+            } label: {
+                // A second Text becomes the menu item's subtitle: the prompt that asked for it.
+                if playing { Image(systemName: "checkmark") }
+                Text(name)
+                if !item.prompt.isEmpty { Text("You: \(item.prompt)") }
+            }
+            if i == 0 && newestFirst.count > 1 { Divider() }
+        }
+        if items.count > 20 {
+            Text("Older replies: press back at the start of a reply")
+        }
+    }
+
 }

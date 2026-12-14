@@ -47,6 +47,9 @@ let format = AVAudioFormat(standardFormatWithSampleRate: Double(KokoroVoices.sam
 let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
 buffer.frameLength = AVAudioFrameCount(samples.count)
 samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
-let file = try AVAudioFile(forWriting: URL(fileURLWithPath: args[3]), settings: format.settings)
-try file.write(from: buffer)
+// In its own scope so the file closes (and writes its header) before the program exits.
+do {
+    let file = try AVAudioFile(forWriting: URL(fileURLWithPath: args[3]), settings: format.settings)
+    try file.write(from: buffer)
+}
 print("wrote \(args[3])")

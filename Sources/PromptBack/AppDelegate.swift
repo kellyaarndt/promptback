@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !w.setFrameUsingName("PromptBackHub") { w.center() }
             hubWindow = w
             controller.setHubCollapsed = collapseHandler({ [weak self] in self?.hubWindow }, setting: \.hubCollapsed) { [weak self] w, c in
-                self?.applyHubCollapse(w, c)
+                self?.applyHubCollapse(w, c, toCorner: c)
             }
             if controller.settings.hubCollapsed { applyHubCollapse(w, true, animate: false) }
         }
@@ -166,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = controller.settings.playerCollapsed
         panel.contentView = NSHostingView(rootView: PanelView(controller: controller, player: controller.player,
                                                              store: controller.store, settings: controller.settings))
         panel.contentMinSize = NSSize(width: PromptBackDesign.panelWidth, height: PromptBackDesign.panelMinHeight)
@@ -177,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.setFrameTopLeftPoint(NSPoint(x: f.maxX - panel.frame.width - 20, y: f.maxY - 20))
         }
         controller.setPlayerCollapsed = collapseHandler({ [weak self] in self?.panel }, setting: \.playerCollapsed) { [weak self] w, c in
-            self?.applyPanelCollapse(w, c)
+            self?.applyPanelCollapse(w, c, toCorner: c)
         }
         if controller.settings.playerCollapsed {
             applyPanelCollapse(panel, true, animate: false)
@@ -190,22 +190,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func applyPanelCollapse(_ w: NSWindow, _ collapsed: Bool, animate: Bool = true) {
+    private func applyPanelCollapse(_ w: NSWindow, _ collapsed: Bool, toCorner: Bool = false, animate: Bool = true) {
         applyCollapse(w, collapsed: collapsed, key: "panelExpandedFrame",
-                      fullMin: NSSize(width: PromptBackDesign.panelWidth, height: PromptBackDesign.panelMinHeight), animate: animate)
+                      fullMin: NSSize(width: PromptBackDesign.panelWidth, height: PromptBackDesign.panelMinHeight),
+                      toCorner: toCorner, animate: animate)
     }
 
-    private func applyHubCollapse(_ w: NSWindow, _ collapsed: Bool, animate: Bool = true) {
+    private func applyHubCollapse(_ w: NSWindow, _ collapsed: Bool, toCorner: Bool = false, animate: Bool = true) {
         applyCollapse(w, collapsed: collapsed, key: "hubExpandedFrame", fullMin: NSSize(width: 940, height: 620),
-                      barWidth: 560, animate: animate)
+                      barWidth: 560, toCorner: toCorner, animate: animate)
     }
 
-    /// Folds a window into a bar or opens it back up. The bar keeps the window's top
-    /// edge, and its right edge when it also narrows, so the chevron stays under the pointer.
-    /// The full size is remembered under `key`.
+    /// Folds a window into a bar or opens it back up. Folding with `toCorner` (when you
+    /// press the chevron) sends the bar to the screen's top-right corner, below the other
+    /// bar if that's already there; otherwise the bar keeps the window's top edge. Opening
+    /// keeps the bar's top edge, and its right edge when the window widens. The full size
+    /// is remembered under `key`.
     private func applyCollapse(_ w: NSWindow, collapsed: Bool, key: String, fullMin: NSSize,
-                               barWidth: CGFloat? = nil, animate: Bool = true) {
+                               barWidth: CGFloat? = nil, toCorner: Bool = false, animate: Bool = true) {
         let d = PromptBackDesign.self
+        // The open player moves by its header only, so dragging its split handle or clicking
+        // a session row isn't taken as moving the window. A bar moves from anywhere.
+        w.isMovableByWindowBackground = collapsed
         for b: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
             w.standardWindowButton(b)?.isHidden = collapsed
         }
@@ -231,6 +237,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         f.origin.y = top - f.height
+        if collapsed, toCorner, let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
+            let margin: CGFloat = 12
+            f.origin = NSPoint(x: screen.maxX - f.width - margin, y: screen.maxY - f.height - margin)
+            let other: NSWindow? = w === panel ? hubWindow : panel
+            if let o = other, o.isVisible, o.frame.intersects(f) { f.origin.y = o.frame.minY - f.height - 8 }
+        }
         if let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
             f.origin.y = max(f.origin.y, screen.minY)
             f.origin.x = min(max(f.origin.x, screen.minX), screen.maxX - f.width)
