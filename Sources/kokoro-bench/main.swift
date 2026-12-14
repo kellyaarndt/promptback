@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import KokoroCoreML
+import PromptBackCore
 
 // Benchmarks native Kokoro and writes a WAV to listen to.
 // Usage: swift run -c release kokoro-bench <model dir> <voice> <out.wav> [text]
@@ -10,8 +11,9 @@ guard args.count >= 4 else {
     print("usage: kokoro-bench <model dir> <voice> <out.wav> [text]")
     exit(2)
 }
-let text = args.count > 4 ? args[4] :
-    "I've finished the refactor, and all twenty-six tests pass. The main change is in how sessions are tracked: PromptBack now checks every ten seconds whether a session was archived or deleted, and removes it from the list. One thing to watch. This relies on the desktop app's internal files, so an update could break it."
+// Numbers are spelled out the way the app does it.
+let text = SpokenNumbers.expand(args.count > 4 ? args[4] :
+    "I've finished the refactor, and all twenty-six tests pass. The main change is in how sessions are tracked: PromptBack now checks every ten seconds whether a session was archived or deleted, and removes it from the list. One thing to watch. This relies on the desktop app's internal files, so an update could break it.")
 
 /// Memory footprint in MB, the figure Activity Monitor shows.
 func memoryMB() -> Double {

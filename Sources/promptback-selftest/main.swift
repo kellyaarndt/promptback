@@ -115,5 +115,25 @@ check("pronunciation swaps whole words", Pronunciation.apply(words, to: "KelOS r
 check("pronunciation skips longer words", Pronunciation.apply(words, to: "KelOSX and PromptBacker"), "KelOSX and PromptBacker")
 check("pronunciation ignores blanks", Pronunciation.apply([Pronunciation(word: " ", sayAs: "x")], to: "same"), "same")
 
+// MARK: spoken numbers
+
+let sn = SpokenNumbers.expand
+check("numbers plain", sn("All 47 tests pass."), "All forty seven tests pass.")
+check("numbers money scale", sn("It costs $1.2M."), "It costs one point two million dollars.")
+check("numbers money k", sn("Budget is $35k."), "Budget is thirty five thousand dollars.")
+check("numbers cents", sn("Pay $5.99 now"), "Pay five dollars and ninety nine cents now")
+check("numbers percent", sn("25% more"), "twenty five percent more")
+check("numbers times", sn("3.5x faster"), "three point five times faster")
+check("numbers year", sn("in 2026, and 1999"), "in twenty twenty six, and nineteen ninety nine")
+check("numbers 2005", sn("since 2005"), "since two thousand five")
+check("numbers iso date", sn("on 2026-12-14."), "on December fourteenth, twenty twenty six.")
+check("numbers thousands", sn("1,500 rows"), "one thousand five hundred rows")
+check("numbers version", sn("version 1.0.3"), "version one point zero point three")
+check("numbers range", sn("2-3 days"), "two to three days")
+check("numbers ordinal", sn("the 21st and 3rd"), "the twenty first and third")
+check("numbers time", sn("at 7:59am and 10:00"), "at seven fifty nine A M and ten o'clock")
+check("numbers stuck to letters", sn("an M1 Pro"), "an M one Pro")
+check("numbers left alone", sn("no digits here"), "no digits here")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

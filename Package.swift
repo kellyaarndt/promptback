@@ -15,7 +15,7 @@ let package = Package(
         // The menu-bar app.
         .executableTarget(name: "PromptBack", dependencies: ["PromptBackCore", "KokoroCoreML"]),
         // Benchmarks native Kokoro and writes a WAV: swift run -c release kokoro-bench <model dir> <voice> <out.wav>
-        .executableTarget(name: "kokoro-bench", dependencies: ["KokoroCoreML"]),
+        .executableTarget(name: "kokoro-bench", dependencies: ["KokoroCoreML", "PromptBackCore"]),
         // Assertion-based checks for PromptBackCore. Runs without Xcode (XCTest needs full Xcode).
         .executableTarget(name: "promptback-selftest", dependencies: ["PromptBackCore"]),
     ]
