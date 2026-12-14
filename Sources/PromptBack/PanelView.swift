@@ -48,32 +48,7 @@ struct PanelView: View {
             PromptBackBrandMark()
             Text("PromptBack").font(Design.display)
             Spacer()
-            if !player.queue.isEmpty {
-                // Replies waiting to play after the current one, in order.
-                Menu {
-                    Section("Up next") {
-                        ForEach(Array(player.queue.enumerated()), id: \.element.id) { i, r in
-                            Menu("\(i + 1). \(r.title)") {
-                                Button("Play now") { player.playQueued(r.id) }
-                                Button("Remove from queue") { player.removeQueued(r.id) }
-                            } primaryAction: {
-                                player.playQueued(r.id)
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Clear queue") { player.clearQueue() }
-                } label: {
-                    Label("\(player.queue.count) queued", systemImage: "list.bullet")
-                        .font(Design.detail.weight(.semibold))
-                        .foregroundStyle(Design.muted)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.visible)
-                .fixedSize()
-                .help("Replies waiting to play next")
-            }
+            QueueMenu(player: player)
             PromptBackIconButton(symbol: "gearshape", title: "Settings", kind: .secondary, size: 32) {
                 controller.openSettings?()
             }
@@ -426,6 +401,7 @@ struct PlayerBar: View {
                     .font(Design.detail).foregroundStyle(Design.muted).lineLimit(1)
             }
             Spacer(minLength: Design.Space.xSmall)
+            QueueMenu(player: player, compact: true)
             PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
                 player.previousSection()
             }.disabled(player.current == nil)
@@ -522,6 +498,54 @@ struct PlayerBar: View {
         case .playing: return "Playing"
         case .paused: return "Paused"
         case .idle: return "Last reply"
+        }
+    }
+}
+
+/// "N queued": replies waiting to play after the current one. A menu to play one now,
+/// remove it, or clear the queue. Hidden when nothing is queued. `compact` shows just
+/// the count, for the bar.
+struct QueueMenu: View {
+    @ObservedObject var player: Player
+    var compact = false
+
+    var body: some View {
+        if !player.queue.isEmpty {
+            Menu {
+                Section("Up next") {
+                    ForEach(Array(player.queue.enumerated()), id: \.element.id) { i, r in
+                        Menu("\(i + 1). \(r.title)") {
+                            Button("Play now") { player.playQueued(r.id) }
+                            Button("Remove from queue") { player.removeQueued(r.id) }
+                        } primaryAction: {
+                            player.playQueued(r.id)
+                        }
+                    }
+                }
+                Divider()
+                Button("Clear queue") { player.clearQueue() }
+            } label: {
+                if compact {
+                    HStack(spacing: 3) {
+                        Image(systemName: "list.bullet").font(.system(size: 10, weight: .semibold))
+                        Text("\(player.queue.count)").font(Design.detail.monospacedDigit().weight(.bold))
+                    }
+                    .foregroundStyle(Design.muted)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Design.inset, in: Capsule())
+                } else {
+                    Label("\(player.queue.count) queued", systemImage: "list.bullet")
+                        .font(Design.detail.weight(.semibold))
+                        .foregroundStyle(Design.muted)
+                }
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(compact ? .hidden : .visible)
+            .fixedSize()
+            .help("\(player.queue.count) queued: replies waiting to play next")
+            .accessibilityLabel("\(player.queue.count) queued")
         }
     }
 }
