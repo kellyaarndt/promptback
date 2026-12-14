@@ -36,7 +36,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | PromptBack's volume | The speaker in the player, or Voice > Volume: 0 to 200% next to your music and other sounds. Above 100% the voice itself is made louder |
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Fold or unfold windows | ⌃⌥F (change it on the Shortcuts page). Folds the open player, and closes the hub, leaving the one bar; from the bar, opens the player |
-| Fix how a word sounds | The speech-bubble button in the player or on its bar: type "ElevenLabs as 11 Labs" and press Return. It's added to Voice > Pronunciation and the current sentence replays with it |
+| Fix how a word sounds | The speech-bubble button in the player or on its bar, or a shortcut you set for "Fix how a word sounds". A small window opens ready to type: "ElevenLabs as 11 Labs", then Return or Save and hear it. It's added to Voice > Pronunciation and the current sentence replays with it |
 | Transcript or sessions longer | Make the player taller and the sessions list gets the extra room; the transcript keeps its height. Drag the handle under the controls down for a longer transcript, up for a shorter one. Double-click it to reset |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
 | Archive a session | The archive box on its row removes it from PromptBack's list (not from Claude). It comes back if that session finishes another reply |
@@ -49,7 +49,7 @@ When nothing is playing, a tap picks what to read in this order: text you've hig
 
 **Change the shortcuts** on the hub's Shortcuts page (the gear in the player opens the hub). Every action, including next and previous section or sentence, read highlighted text, show the panel and open Settings, can have up to two shortcuts: a modifier key tapped once or twice (like right Option), or a key combination (like ⌃⌘P). Key combinations work in every app; modifier taps need Accessibility permission.
 
-**Control PromptBack from other tools** (Raycast, a Stream Deck, scripts) with `POST http://127.0.0.1:47823/control` and a body like `{"action": "nextSection"}`, sending the token header from `~/Library/Application Support/PromptBack/token.header`. Action names: `playPause`, `stop`, `readSelection`, `nextSection`, `previousSection`, `nextSentence`, `previousSentence`, `togglePanel`, `toggleFold`, `openSettings`. `POST /open` with `{"page": "sessions"}` opens the hub on a page (`home`, `sessions`, `shortcuts`, `voice`, `settings`).
+**Control PromptBack from other tools** (Raycast, a Stream Deck, scripts) with `POST http://127.0.0.1:47823/control` and a body like `{"action": "nextSection"}`, sending the token header from `~/Library/Application Support/PromptBack/token.header`. Action names: `playPause`, `stop`, `readSelection`, `nextSection`, `previousSection`, `nextSentence`, `previousSentence`, `togglePanel`, `toggleFold`, `fixWord`, `openSettings`. `POST /open` with `{"page": "sessions"}` opens the hub on a page (`home`, `sessions`, `shortcuts`, `voice`, `settings`).
 
 ## Install (from source)
 

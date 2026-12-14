@@ -26,6 +26,7 @@ final class AppController: ObservableObject {
     var showPanel: (() -> Void)?
     var togglePanel: (() -> Void)?
     var toggleFold: (() -> Void)?
+    var showPronunciationFix: (() -> Void)?
     var openSettings: (() -> Void)?
     /// Folds the player into a bar (true) or opens it back up.
     var setPlayerCollapsed: ((Bool) -> Void)?
@@ -159,6 +160,7 @@ final class AppController: ObservableObject {
         case .previousSentence: player.skip(-1)
         case .togglePanel: togglePanel?()
         case .toggleFold: toggleFold?()
+        case .fixWord: showPronunciationFix?()
         case .openSettings: openSettings?()
         }
     }

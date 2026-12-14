@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 /// Things a shortcut can do.
 enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
-    case playPause, stop, readSelection, nextSection, previousSection, nextSentence, previousSentence, togglePanel, toggleFold, openSettings
+    case playPause, stop, readSelection, nextSection, previousSection, nextSentence, previousSentence, togglePanel, toggleFold, fixWord, openSettings
 
     var id: String { rawValue }
 
@@ -18,6 +18,7 @@ enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .previousSentence: return "Previous sentence"
         case .togglePanel: return "Show or hide the panel"
         case .toggleFold: return "Fold or unfold windows"
+        case .fixWord: return "Fix how a word sounds"
         case .openSettings: return "Open settings"
         }
     }
@@ -32,7 +33,8 @@ enum ShortcutAction: String, CaseIterable, Codable, Identifiable {
         case .nextSentence: return "Skips ahead one sentence"
         case .previousSentence: return "Goes back one sentence"
         case .togglePanel: return "Opens or hides the PromptBack panel"
-        case .toggleFold: return "Folds open PromptBack windows into bars, or opens folded ones"
+        case .toggleFold: return "Folds the player into its bar and closes the hub, or opens the player"
+        case .fixWord: return "Opens a box to type a word and how to say it, then replays the sentence"
         case .openSettings: return "Opens PromptBack's settings page"
         }
     }
