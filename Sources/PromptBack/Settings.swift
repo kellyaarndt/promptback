@@ -47,8 +47,6 @@ final class Settings: ObservableObject {
     @Published var pauseOnMic: Bool { didSet { d.set(pauseOnMic, forKey: "pauseOnMic") } }
     /// The player folded into a single bar.
     @Published var playerCollapsed: Bool { didSet { d.set(playerCollapsed, forKey: "playerCollapsed") } }
-    /// The hub window folded into a single bar.
-    @Published var hubCollapsed: Bool { didSet { d.set(hubCollapsed, forKey: "hubCollapsed") } }
     @Published var playDing: Bool { didSet { d.set(playDing, forKey: "playDing") } }
     @Published var theme: Theme {
         didSet {
@@ -73,7 +71,7 @@ final class Settings: ObservableObject {
         openSessionOnPlay = d.object(forKey: "openSessionOnPlay") as? Bool ?? true
         pauseOnMic = d.object(forKey: "pauseOnMic") as? Bool ?? true
         playerCollapsed = d.object(forKey: "playerCollapsed") as? Bool ?? true // windows start as bars
-        hubCollapsed = d.object(forKey: "hubCollapsed") as? Bool ?? true
+        d.removeObject(forKey: "hubCollapsed") // the hub no longer folds into its own bar
         playDing = d.object(forKey: "playDing") as? Bool ?? true
         theme = Theme(rawValue: d.string(forKey: "theme") ?? "") ?? .system
         prepareHookFiles()

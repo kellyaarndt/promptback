@@ -44,14 +44,6 @@ struct HubView: View {
     @ObservedObject var nav: HubNavigation
 
     var body: some View {
-        if settings.hubCollapsed {
-            PlayerBar(controller: controller, player: player, store: store) { controller.setHubCollapsed?(false) }
-        } else {
-            full
-        }
-    }
-
-    private var full: some View {
         HStack(spacing: 0) {
             sidebar
             page
@@ -61,8 +53,9 @@ struct HubView: View {
                     RoundedRectangle(cornerRadius: 16).strokeBorder(Design.border).allowsHitTesting(false)
                 }
                 .overlay(alignment: .topTrailing) {
-                    PromptBackIconButton(symbol: "chevron.up", title: "Collapse to a bar", kind: .secondary, size: 32) {
-                        controller.setHubCollapsed?(true)
+                    // There's one bar: the player's. Folding the hub closes it and leaves that bar.
+                    PromptBackIconButton(symbol: "chevron.up", title: "Fold into the player bar", kind: .secondary, size: 32) {
+                        controller.foldHub?()
                     }
                     .padding(Design.Space.medium)
                 }

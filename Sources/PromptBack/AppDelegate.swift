@@ -22,13 +22,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildStatusItem()
         controller.showPanel = { [weak self] in self?.showPanel() }
         controller.toggleFold = { [weak self] in self?.toggleFold() }
+        controller.foldHub = { [weak self] in self?.foldHub() }
         controller.togglePanel = { [weak self] in
             guard let self = self else { return }
             self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
         }
-        controller.openSettings = { [weak self] in self?.showHub(.settings, expand: true) }
+        controller.openSettings = { [weak self] in self?.showHub(.settings) }
         controller.openHub = { [weak self] in self?.showHub(.home) }
-        controller.openHubPage = { [weak self] page in self?.showHub(page, expand: true) }
+        controller.openHubPage = { [weak self] page in self?.showHub(page) }
         controller.start()
         _ = LoginItem.shared // registers as a login item the first time
 
@@ -98,28 +99,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func showPanelAction() { showPanel() }
 
-    /// Folds every open PromptBack window into its bar; when they're all folded already,
-    /// opens them. With nothing on screen, shows the player open.
+    /// One bar, the player's: folds the open player and closes the hub, leaving the bar;
+    /// from the bar (or nothing on screen), opens the player.
     private func toggleFold() {
         let s = controller.settings
-        let playerShown = panel.isVisible, hubShown = hubWindow?.isVisible == true
-        guard playerShown || hubShown else {
+        let hubShown = hubWindow?.isVisible == true
+        let playerOpen = panel.isVisible && !s.playerCollapsed
+        if hubShown || playerOpen {
+            if hubShown { foldHub() } else { controller.setPlayerCollapsed?(true) }
+        } else {
             if s.playerCollapsed { controller.setPlayerCollapsed?(false) }
             showPanel()
-            return
         }
-        let fold = (playerShown && !s.playerCollapsed) || (hubShown && !s.hubCollapsed)
-        // The hub goes first, so the player's bar stacks under the hub's in the corner.
-        if hubShown, s.hubCollapsed != fold { controller.setHubCollapsed?(fold) }
-        if playerShown, s.playerCollapsed != fold { controller.setPlayerCollapsed?(fold) }
     }
-    @objc private func showSettingsAction() { showHub(.settings, expand: true) }
+
+    /// Closes the hub and shows the player as a bar in its place.
+    private func foldHub() {
+        hubWindow?.close()
+        if !controller.settings.playerCollapsed { controller.setPlayerCollapsed?(true) }
+        showPanel()
+    }
+
+    @objc private func showSettingsAction() { showHub(.settings) }
     @objc private func showHubAction() { showHub(.home) }
 
     /// The main window, laid out like Wispr Flow's hub. PromptBack shows a Dock icon only
     /// while it's open, and goes back to living in the menu bar when it closes.
-    /// `expand` opens a folded hub, for when you asked for a specific page.
-    private func showHub(_ page: HubPage, expand: Bool = false) {
+    private func showHub(_ page: HubPage) {
         hubNav.page = page
         if hubWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
@@ -134,13 +140,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                                            store: controller.store, settings: controller.settings, nav: hubNav))
             w.setFrameAutosaveName("PromptBackHub")
             if !w.setFrameUsingName("PromptBackHub") { w.center() }
-            hubWindow = w
-            controller.setHubCollapsed = collapseHandler({ [weak self] in self?.hubWindow }, setting: \.hubCollapsed) { [weak self] w, c in
-                self?.applyHubCollapse(w, c, toCorner: c)
+            // A frame saved while the hub could fold into a bar is too small; use its full size.
+            if w.frame.height < 600 {
+                let full = UserDefaults.standard.string(forKey: "hubExpandedFrame").map(NSRectFromString) ?? .zero
+                if full.height >= 600 { w.setFrame(full, display: false) }
+                else { w.setContentSize(NSSize(width: 1120, height: 760)); w.center() }
             }
-            if controller.settings.hubCollapsed { applyHubCollapse(w, true, animate: false) }
+            hubWindow = w
         }
-        if expand, controller.settings.hubCollapsed { controller.setHubCollapsed?(false) }
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         hubWindow?.makeKeyAndOrderFront(nil)
@@ -213,18 +220,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                       toCorner: toCorner, animate: animate)
     }
 
-    private func applyHubCollapse(_ w: NSWindow, _ collapsed: Bool, toCorner: Bool = false, animate: Bool = true) {
-        applyCollapse(w, collapsed: collapsed, key: "hubExpandedFrame", fullMin: NSSize(width: 940, height: 620),
-                      barWidth: 560, toCorner: toCorner, animate: animate)
-    }
-
-    /// Folds a window into a bar or opens it back up. Folding with `toCorner` (when you
-    /// press the chevron) sends the bar to the screen's top-right corner, below the other
-    /// bar if that's already there; otherwise the bar keeps the window's top edge. Opening
-    /// keeps the bar's top edge, and its right edge when the window widens. The full size
+    /// Folds the player into its bar or opens it back up. Folding with `toCorner` (when
+    /// you press the chevron or the shortcut) sends the bar to the screen's top-right
+    /// corner; otherwise it keeps the window's top edge, as opening does. The full size
     /// is remembered under `key`.
     private func applyCollapse(_ w: NSWindow, collapsed: Bool, key: String, fullMin: NSSize,
-                               barWidth: CGFloat? = nil, toCorner: Bool = false, animate: Bool = true) {
+                               toCorner: Bool = false, animate: Bool = true) {
         let d = PromptBackDesign.self
         // The open player moves by its header only, so dragging its split handle or clicking
         // a session row isn't taken as moving the window. A bar moves from anywhere.
@@ -233,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.standardWindowButton(b)?.isHidden = collapsed
         }
         var f = w.frame
-        let top = f.maxY, right = f.maxX
+        let top = f.maxY
         if collapsed {
             if f.height > d.panelBarHeight + 40 { UserDefaults.standard.set(NSStringFromRect(f), forKey: key) }
             // Content sizes exclude the hidden title bar; the bar draws under it.
@@ -242,27 +243,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.contentMinSize = NSSize(width: d.panelWidth, height: content)
             w.contentMaxSize = NSSize(width: 10_000, height: content)
             f.size.height = d.panelBarHeight
-            if let barWidth = barWidth { f.size.width = barWidth; f.origin.x = right - barWidth }
         } else {
             w.contentMaxSize = NSSize(width: 10_000, height: 10_000)
             w.contentMinSize = fullMin
             let saved = UserDefaults.standard.string(forKey: key).map(NSRectFromString) ?? .zero
             f.size.height = max(saved.height > 0 ? saved.height : 620, fullMin.height)
-            if barWidth != nil {
-                f.size.width = max(saved.width > 0 ? saved.width : 1120, fullMin.width)
-                f.origin.x = right - f.width
-            }
         }
         f.origin.y = top - f.height
         if collapsed, toCorner, let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
             let margin: CGFloat = 12
             f.origin = NSPoint(x: screen.maxX - f.width - margin, y: screen.maxY - f.height - margin)
-            // Stack under the other window only when it's a bar too; a full window isn't in the way.
-            let other: NSWindow? = w === panel ? hubWindow : panel
-            let otherIsBar = w === panel ? controller.settings.hubCollapsed : controller.settings.playerCollapsed
-            if let o = other, o.isVisible, otherIsBar, o.frame.height < 100, o.frame.intersects(f) {
-                f.origin.y = o.frame.minY - f.height - 8
-            }
         }
         if let screen = (w.screen ?? NSScreen.main)?.visibleFrame {
             f.origin.y = max(f.origin.y, screen.minY)
