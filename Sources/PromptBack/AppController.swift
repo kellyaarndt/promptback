@@ -30,6 +30,8 @@ final class AppController: ObservableObject {
     /// Opens the reply box for a session (the selected or playing one when nil).
     var showReply: ((_ sessionId: String?) -> Void)?
     let sender = SessionSender()
+    /// The drop-down text box in the player (reply, or fix how a word sounds).
+    private(set) lazy var composer = Composer(controller: self)
     var openSettings: (() -> Void)?
     /// Folds the player into a bar (true) or opens it back up.
     var setPlayerCollapsed: ((Bool) -> Void)?

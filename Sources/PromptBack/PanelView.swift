@@ -41,6 +41,7 @@ struct PanelView: View {
                 reader
                     .frame(height: CGFloat(min(max(readerHeight, 145), maxReader)))
                 controls
+                ComposerSlot(composer: controller.composer, openList: { controller.openHubPage?(.voice) })
                 splitHandle(maxReader: maxReader)
                 sessionsAndNotices
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -439,6 +440,22 @@ struct PlayerBar: View {
     let onExpand: () -> Void
 
     var body: some View {
+        VStack(spacing: 0) {
+            barRow
+                .frame(maxHeight: Design.panelBarHeight) // at most: a fixed height reserves the hidden title bar too
+            ComposerSlot(composer: controller.composer,
+                         padding: EdgeInsets(top: 0, leading: Design.Space.small, bottom: Design.Space.small, trailing: Design.Space.small),
+                         openList: { controller.openHubPage?(.voice) })
+        }
+        .frame(minWidth: Design.panelWidth, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Design.canvas)
+        .ignoresSafeArea()
+        .foregroundStyle(Design.text)
+        .tint(Design.action)
+        .font(Design.body)
+    }
+
+    private var barRow: some View {
         HStack(spacing: Design.Space.small) {
             PromptBackBrandMark()
             VStack(alignment: .leading, spacing: 1) {
@@ -465,12 +482,6 @@ struct PlayerBar: View {
             PromptBackIconButton(symbol: "chevron.down", title: "Expand", kind: .secondary, size: 30, action: onExpand)
         }
         .padding(.horizontal, Design.Space.medium)
-        .frame(minWidth: Design.panelWidth, maxWidth: .infinity, maxHeight: .infinity)
-        .background(Design.canvas)
-        .ignoresSafeArea()
-        .foregroundStyle(Design.text)
-        .tint(Design.action)
-        .font(Design.body)
     }
 
     /// "2:14 PM" today, "Yesterday 2:14 PM", then "Dec 12, 2:14 PM".

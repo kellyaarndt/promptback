@@ -8,13 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var panel: NSPanel!
     private var hubWindow: NSWindow?
     private let hubNav = HubNavigation()
-    private lazy var replyWindow = ReplyWindow(controller: controller)
-    private lazy var fixWindow = PronunciationFixWindow(player: controller.player,
-                                                        openList: { [weak self] in self?.showHub(.voice) })
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.settings.theme.apply()
+        buildMainMenu()
         buildPanel()
         buildStatusItem()
         controller.showPanel = { [weak self] in self?.showPanel() }
@@ -26,13 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // The session you asked for, else the one you selected, the one playing, or the newest.
             let target = id ?? c.selectedSessionId ?? c.player.current?.sessionId
                 ?? c.store.sessions.first(where: { $0.lastReply != nil })?.id
-            guard let sid = target, let s = c.store.session(sid) else { return NSSound.beep() }
-            self.replyWindow.show(for: s, below: self.panel.isVisible ? self.panel.frame : nil)
+            guard let sid = target, c.store.session(sid) != nil else { return NSSound.beep() }
+            c.composer.openReply(sessionId: sid)
         }
-        controller.showPronunciationFix = { [weak self] in
-            guard let self = self else { return }
-            self.fixWindow.show(below: self.panel.isVisible ? self.panel.frame : nil)
-        }
+        controller.showPronunciationFix = { [weak self] in self?.controller.composer.openFixWord() }
+        controller.composer.onOpenChange = { [weak self] open in self?.composerChanged(open: open) }
         controller.togglePanel = { [weak self] in
             guard let self = self else { return }
             self.panel.isVisible ? self.panel.orderOut(nil) : self.showPanel()
@@ -109,6 +105,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func showPanelAction() { showPanel() }
+
+    /// Room the drop-down text box takes under the bar.
+    private static let composerHeight: CGFloat = 158
+
+    /// The drop-down box opened or closed. Opening makes PromptBack active and the player
+    /// the key window, so typing and Wispr Flow reach the box; on the bar, the window
+    /// grows downward to fit it.
+    private func composerChanged(open: Bool) {
+        if open {
+            if !panel.isVisible { showPanel() }
+            NSApp.activate()
+            panel.makeKeyAndOrderFront(nil)
+        }
+        guard controller.settings.playerCollapsed else { return }
+        let titlebar = max(panel.frame.height - panel.contentLayoutRect.height, 0)
+        let height = PromptBackDesign.panelBarHeight + (open ? Self.composerHeight : 0)
+        let content = max(height - titlebar, 1)
+        panel.contentMinSize = NSSize(width: PromptBackDesign.panelWidth, height: content)
+        panel.contentMaxSize = NSSize(width: 10_000, height: content)
+        var f = panel.frame
+        let top = f.maxY
+        f.size.height = height
+        f.origin.y = top - height
+        panel.setFrame(f, display: true, animate: true)
+    }
+
+    /// PromptBack lives in the menu bar and never shows a menu bar of its own, but text boxes
+    /// only get ⌘V, ⌘C, ⌘X, ⌘A and ⌘Z through an Edit menu, so it has a hidden one.
+    private func buildMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit PromptBack", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z").keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
+    }
 
     /// One bar, the player's: folds the open player and closes the hub, leaving the bar;
     /// from the bar (or nothing on screen), opens the player.
@@ -253,10 +298,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             f.origin.x = right - f.width
             // Content sizes exclude the hidden title bar; the bar draws under it.
             let titlebar = max(w.frame.height - w.contentLayoutRect.height, 0)
-            let content = max(d.panelBarHeight - titlebar, 1)
+            let barHeight = d.panelBarHeight + (controller.composer.isOpen ? Self.composerHeight : 0)
+            let content = max(barHeight - titlebar, 1)
             w.contentMinSize = NSSize(width: d.panelWidth, height: content)
             w.contentMaxSize = NSSize(width: 10_000, height: content)
-            f.size.height = d.panelBarHeight
+            f.size.height = barHeight
         } else {
             if f.height <= d.panelBarHeight + 40 { UserDefaults.standard.set(Double(f.width), forKey: barWidthKey) }
             w.contentMaxSize = NSSize(width: 10_000, height: 10_000)

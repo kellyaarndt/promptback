@@ -36,7 +36,9 @@ final class SessionSender {
         w.done(true)
     }
 
-    func send(_ text: String, to s: TrackedSession, completion: @escaping (Outcome) -> Void) {
+    /// `returnTo` is the app to go back to afterwards; by default, whatever was in front.
+    func send(_ text: String, to s: TrackedSession, returnTo: NSRunningApplication? = nil,
+              completion: @escaping (Outcome) -> Void) {
         let reply = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reply.isEmpty else { return }
         guard Self.canSend(to: s) else {
@@ -45,7 +47,7 @@ final class SessionSender {
             return completion(.notConfirmed("\(s.host.label) sessions can't take replies directly yet. Your reply is on the clipboard: paste it into the session."))
         }
 
-        let previous = NSWorkspace.shared.frontmostApplication
+        let previous = returnTo ?? NSWorkspace.shared.frontmostApplication
         SystemBridge.open(s)
         // The desktop app needs a moment to switch to the session after the link opens it.
         let settle: TimeInterval = s.host == .claudeDesktop ? 0.8 : 0.35
