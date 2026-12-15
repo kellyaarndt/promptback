@@ -45,6 +45,8 @@ final class SessionStore: ObservableObject {
 
     /// Called when a watched session finishes a reply.
     var onWatchedReply: ((TrackedSession) -> Void)?
+    /// Called with each prompt a session receives, so a reply sent from PromptBack can be confirmed.
+    var onPromptSubmitted: ((_ sessionId: String, _ prompt: String?) -> Void)?
     /// Called with the ids of sessions removed because they were archived or deleted.
     var onRemoved: (([String]) -> Void)?
 
@@ -103,6 +105,7 @@ final class SessionStore: ObservableObject {
         switch p.hookEventName {
         case "UserPromptSubmit":
             s.status = .running
+            onPromptSubmitted?(s.id, p.prompt)
             if p.sessionTitle == nil, s.title == (s.cwd as NSString?)?.lastPathComponent || s.title == "Untitled session" {
                 s.title = SessionRules.title(sessionTitle: nil, prompt: p.prompt, cwd: p.cwd)
             }

@@ -27,6 +27,9 @@ final class AppController: ObservableObject {
     var togglePanel: (() -> Void)?
     var toggleFold: (() -> Void)?
     var showPronunciationFix: (() -> Void)?
+    /// Opens the reply box for a session (the selected or playing one when nil).
+    var showReply: ((_ sessionId: String?) -> Void)?
+    let sender = SessionSender()
     var openSettings: (() -> Void)?
     /// Folds the player into a bar (true) or opens it back up.
     var setPlayerCollapsed: ((Bool) -> Void)?
@@ -37,6 +40,7 @@ final class AppController: ObservableObject {
 
     init() {
         player.store = store
+        store.onPromptSubmitted = { [weak self] id, prompt in self?.sender.promptSubmitted(sessionId: id, prompt: prompt) }
         player.pruneQueue(knownSessions: Set(store.sessions.map(\.id)))
         followCurrent = player.$current.sink { [weak self] r in self?.selectedSessionId = r?.sessionId }
         store.onWatchedReply = { [weak self] s in self?.watchedReplyArrived(s) }
@@ -110,6 +114,13 @@ final class AppController: ObservableObject {
             guard let s = try? JSONDecoder().decode(Speak.self, from: req.body) else { return 400 }
             readText(s.text, title: s.title ?? "Text", source: "Sent to PromptBack")
             return 200
+        case ("POST", "/reply"):
+            // {"session": "<session id>", "text": "..."}: sends text into the session as if typed there.
+            struct Reply: Decodable { let session: String; let text: String }
+            guard let r = try? JSONDecoder().decode(Reply.self, from: req.body),
+                  let s = store.session(r.session) else { return 400 }
+            sender.send(r.text, to: s) { outcome in NSLog("PromptBack reply to \(s.id): \(outcome)") }
+            return 202
         case ("POST", "/open"):
             // {"page": "home" | "sessions" | "shortcuts" | "voice" | "settings"}
             struct Open: Decodable { let page: String }
@@ -161,6 +172,7 @@ final class AppController: ObservableObject {
         case .togglePanel: togglePanel?()
         case .toggleFold: toggleFold?()
         case .fixWord: showPronunciationFix?()
+        case .reply: showReply?(nil)
         case .openSettings: openSettings?()
         }
     }

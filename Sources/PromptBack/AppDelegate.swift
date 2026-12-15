@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var panel: NSPanel!
     private var hubWindow: NSWindow?
     private let hubNav = HubNavigation()
+    private lazy var replyWindow = ReplyWindow(controller: controller)
     private lazy var fixWindow = PronunciationFixWindow(player: controller.player,
                                                         openList: { [weak self] in self?.showHub(.voice) })
     private var cancellables = Set<AnyCancellable>()
@@ -19,6 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         controller.showPanel = { [weak self] in self?.showPanel() }
         controller.toggleFold = { [weak self] in self?.toggleFold() }
         controller.foldHub = { [weak self] in self?.foldHub() }
+        controller.showReply = { [weak self] id in
+            guard let self = self else { return }
+            let c = self.controller
+            // The session you asked for, else the one you selected, the one playing, or the newest.
+            let target = id ?? c.selectedSessionId ?? c.player.current?.sessionId
+                ?? c.store.sessions.first(where: { $0.lastReply != nil })?.id
+            guard let sid = target, let s = c.store.session(sid) else { return NSSound.beep() }
+            self.replyWindow.show(for: s, below: self.panel.isVisible ? self.panel.frame : nil)
+        }
         controller.showPronunciationFix = { [weak self] in
             guard let self = self else { return }
             self.fixWindow.show(below: self.panel.isVisible ? self.panel.frame : nil)

@@ -104,6 +104,8 @@ enum SystemBridge {
             }
         case .terminal:
             if let tty = s.tty { selectTerminalTab(tty: tty) } else { activate(bundleIds: s.host.bundleIds) }
+        case .iterm:
+            if let tty = s.tty { selectITermSession(tty: tty) } else { activate(bundleIds: s.host.bundleIds) }
         default:
             activate(bundleIds: s.host.bundleIds)
         }
@@ -115,6 +117,31 @@ enum SystemBridge {
                 app.activate()
                 return
             }
+        }
+    }
+
+    /// Selects the iTerm tab and pane running the session. macOS asks once for Automation permission.
+    private static func selectITermSession(tty: String) {
+        let dev = tty.hasPrefix("/dev/") ? tty : "/dev/\(tty)"
+        let script = """
+        tell application "iTerm2"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    repeat with s in sessions of t
+                        if tty of s is "\(dev)" then
+                            select w
+                            tell t to select
+                            tell s to select
+                        end if
+                    end repeat
+                end repeat
+            end repeat
+            activate
+        end tell
+        """
+        DispatchQueue.global().async {
+            var err: NSDictionary?
+            NSAppleScript(source: script)?.executeAndReturnError(&err)
         }
     }
 

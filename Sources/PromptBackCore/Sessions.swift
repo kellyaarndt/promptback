@@ -89,7 +89,8 @@ public enum SessionRules {
     public static func title(sessionTitle: String?, prompt: String?, cwd: String?) -> String {
         if let t = sessionTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
         if var p = prompt {
-            p = p.replacingOccurrences(of: #"<pasted_content[^>]*>[\s\S]*?</pasted_content[^>]*>"#, with: "", options: .regularExpression)
+            // Tagged blocks the app adds (pasted text, system reminders, command output) aren't what you asked.
+            p = p.replacingOccurrences(of: #"<([a-zA-Z][\w-]*)[^>]*>[\s\S]*?</\1[^>]*>"#, with: "", options: .regularExpression)
             p = p.replacingOccurrences(of: #"(^|\s)#listen\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
             p = p.replacingOccurrences(of: #"[ \t]+([,.;:!?])"#, with: "$1", options: .regularExpression)
             p = p.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)

@@ -4,6 +4,12 @@ import SwiftUI
 
 private typealias Design = PromptBackDesign
 
+/// A panel that can take typing while another app stays active, the way Spotlight does.
+/// macOS won't hand focus to PromptBack on request, so its text boxes live in these.
+final class KeyPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 /// "Fix how a word sounds" in a small window of its own. The player is a panel that never
 /// takes keyboard focus (so it doesn't pull you out of your app), and a popover attached
 /// to it couldn't reliably take typing either; this window becomes key when it opens.
@@ -29,11 +35,6 @@ final class PronunciationFixWindow {
         // macOS won't hand focus to another app on request, so this panel takes the keyboard
         // without activating PromptBack, the way launchers like Spotlight do.
         w.makeKeyAndOrderFront(nil)
-    }
-
-    /// A panel that can take typing while another app stays active.
-    private final class KeyPanel: NSPanel {
-        override var canBecomeKey: Bool { true }
     }
 
     private func makeWindow() -> NSWindow {

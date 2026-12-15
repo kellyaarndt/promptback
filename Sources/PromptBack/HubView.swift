@@ -334,6 +334,7 @@ struct SessionsPage: View {
                                        playingKey: player.current?.sessionId == s.id ? player.current?.replyKey : nil,
                                        onPlayChapter: { controller.playReply(sessionId: s.id, $0) },
                                        onPlay: { controller.playSession(id: s.id, bringForward: true) },
+                                       onReply: { controller.showReply?(s.id) },
                                        onOpen: { SystemBridge.open(s) },
                                        onWatch: { store.setWatched(s.id, !s.watched) },
                                        onArchive: {
@@ -371,6 +372,7 @@ struct HistoryRow: View {
     let playingKey: String?
     let onPlayChapter: (ReplyItem) -> Void
     let onPlay: () -> Void
+    let onReply: () -> Void
     let onOpen: () -> Void
     let onWatch: () -> Void
     let onArchive: () -> Void
@@ -424,6 +426,7 @@ struct HistoryRow: View {
                 HStack(spacing: 2) {
                     PromptBackIconButton(symbol: "play.fill", title: "Play", size: 30, action: onPlay)
                         .disabled(session.lastReply == nil)
+                    PromptBackIconButton(symbol: "arrowshape.turn.up.left", title: "Reply to this session", size: 30, action: onReply)
                     PromptBackIconButton(symbol: "arrow.up.forward.app", title: "Open in \(session.host.label)", size: 30, action: onOpen)
                     PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
                                          title: session.watched ? "Unfollow session" : "Follow session", size: 30, action: onWatch)
@@ -454,6 +457,7 @@ struct HistoryRow: View {
         .onHover { hovered = $0 }
         .contextMenu {
             Button("Play", action: onPlay).disabled(session.lastReply == nil)
+            Button("Reply…", action: onReply)
             Button("Open in \(session.host.label)", action: onOpen)
             Button(session.watched ? "Unfollow" : "Follow", action: onWatch)
             Button("Archive", action: onArchive)

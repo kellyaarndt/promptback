@@ -262,6 +262,7 @@ struct PanelView: View {
                    onPlayChapter: { controller.playReply(sessionId: session.id, $0) },
                    isQueued: player.queue.contains { $0.sessionId == session.id },
                    onPlay: { controller.playSession(id: session.id, bringForward: true) },
+                   onReply: { controller.showReply?(session.id) },
                    onOpen: { SystemBridge.open(session) },
                    onWatch: { store.setWatched(session.id, !session.watched) },
                    onRemove: {
@@ -326,6 +327,7 @@ struct SessionRow: View {
     let onPlayChapter: (ReplyItem) -> Void
     let isQueued: Bool
     let onPlay: () -> Void
+    let onReply: () -> Void
     let onOpen: () -> Void
     let onWatch: () -> Void
     let onRemove: () -> Void
@@ -397,6 +399,7 @@ struct SessionRow: View {
                 }
             }
             Spacer(minLength: Design.Space.xSmall)
+            PromptBackIconButton(symbol: "arrowshape.turn.up.left", title: "Reply to this session", size: 27, action: onReply)
             PromptBackIconButton(symbol: session.watched ? "bell.fill" : "bell",
                                  title: session.watched ? "Unfollow session" : "Follow session",
                                  kind: session.watched ? .secondary : .quiet, size: 27, action: onWatch)
@@ -445,6 +448,9 @@ struct PlayerBar: View {
             }
             Spacer(minLength: Design.Space.xSmall)
             QueueMenu(player: player, compact: true)
+            PromptBackIconButton(symbol: "arrowshape.turn.up.left", title: "Reply to this session") {
+                controller.showReply?(nil)
+            }
             PronunciationFixButton(controller: controller)
             PromptBackIconButton(symbol: "backward.end.fill", title: "Start of section or previous reply") {
                 player.previousSection()
