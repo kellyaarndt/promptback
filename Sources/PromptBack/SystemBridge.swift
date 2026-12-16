@@ -126,23 +126,21 @@ enum SystemBridge {
         let script = """
         tell application "iTerm2"
             repeat with w in windows
-                repeat with t in tabs of w
-                    repeat with s in sessions of t
-                        if tty of s is "\(dev)" then
-                            select w
-                            tell t to select
-                            tell s to select
-                        end if
+                try
+                    repeat with t in tabs of w
+                        repeat with s in sessions of t
+                            if tty of s is "\(dev)" then
+                                select w
+                                tell t to select
+                                tell s to select
+                            end if
+                        end repeat
                     end repeat
-                end repeat
+                end try
             end repeat
-            activate
         end tell
         """
-        DispatchQueue.global().async {
-            var err: NSDictionary?
-            NSAppleScript(source: script)?.executeAndReturnError(&err)
-        }
+        runThenBringForward(script, bundleId: "com.googlecode.iterm2")
     }
 
     /// Selects the Terminal tab running the session. macOS asks once for Automation permission.
@@ -151,19 +149,57 @@ enum SystemBridge {
         let script = """
         tell application "Terminal"
             repeat with w in windows
-                repeat with t in tabs of w
-                    if tty of t is "\(dev)" then
-                        set selected of t to true
-                        set index of w to 1
-                    end if
-                end repeat
+                try -- windows without tabs (Settings, a finished window) are skipped
+                    repeat with t in tabs of w
+                        if tty of t is "\(dev)" then
+                            set selected of t to true
+                            set index of w to 1
+                        end if
+                    end repeat
+                end try
             end repeat
-            activate
         end tell
         """
-        DispatchQueue.global().async {
+        runThenBringForward(script, bundleId: "com.apple.Terminal")
+    }
+
+    /// Brings the app forward through Launch Services, as clicking it in the Dock would
+    /// (asking it to activate from a script is ignored while PromptBack is in the
+    /// background), then runs the tab-selecting script so the session's window ends up in
+    /// front of the app's other windows.
+    private static func runThenBringForward(_ script: String, bundleId: String) {
+        bringForward(bundleId: bundleId)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.25) {
             var err: NSDictionary?
             NSAppleScript(source: script)?.executeAndReturnError(&err)
+            if let err = err {
+                SessionSender.log("tab selection script failed: \(err[NSAppleScript.errorMessage] ?? err) (code \(err[NSAppleScript.errorNumber] ?? "?"))")
+            }
+        }
+    }
+
+    /// The tty of the tab in front of Terminal or iTerm, to check a paste goes to the right
+    /// session. Nil when it can't be read. Blocks while the script runs.
+    static func frontTerminalTTY(_ host: SessionHost) -> String? {
+        let source: String
+        switch host {
+        case .terminal: source = "tell application \"Terminal\" to get tty of selected tab of front window"
+        case .iterm: source = "tell application \"iTerm2\" to get tty of current session of current window"
+        default: return nil
+        }
+        var err: NSDictionary?
+        let result = NSAppleScript(source: source)?.executeAndReturnError(&err).stringValue
+        if let err = err { SessionSender.log("couldn't read the front tab: \(err[NSAppleScript.errorMessage] ?? err)") }
+        return result
+    }
+
+    /// Activates an app the way the Dock does, which macOS honors from a background app.
+    static func bringForward(bundleId: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+            if let error = error { SessionSender.log("couldn't bring \(bundleId) forward: \(error.localizedDescription)") }
         }
     }
 }
