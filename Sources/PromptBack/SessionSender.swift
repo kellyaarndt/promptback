@@ -25,7 +25,7 @@ final class SessionSender {
     /// tab running Claude Code. VS Code isn't, since focus may be in a file you're editing.
     static func canSend(to s: TrackedSession) -> Bool {
         switch s.host {
-        case .claudeDesktop, .codex: return s.hostSessionId != nil
+        case .claudeDesktop, .codex, .chatgpt: return s.hostSessionId != nil
         case .terminal, .iterm: return s.tty != nil
         default: return false
         }
@@ -65,7 +65,7 @@ final class SessionSender {
         let previous = returnTo ?? NSWorkspace.shared.frontmostApplication
         SystemBridge.open(s)
         // The desktop app needs a moment to switch to the session after the link opens it.
-        let settle: TimeInterval = s.host == .claudeDesktop || s.host == .codex ? 0.8 : 0.7 // terminals: time for the tab script
+        let settle: TimeInterval = [.claudeDesktop, .codex, .chatgpt].contains(s.host) ? 0.8 : 0.7 // terminals: time for the tab script
         waitForFront(s.host.bundleIds, timeout: 4) { [weak self] inFront in
             guard let self = self else { return }
             Self.log("in front: \(inFront) (front is \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"))")
@@ -80,7 +80,7 @@ final class SessionSender {
                     Self.putOnClipboard(reply)
                     return completion(.notConfirmed("The session's app lost focus before pasting. Your reply is on the clipboard."))
                 }
-                if s.host == .claudeDesktop || s.host == .codex { Self.focusComposer(bundleId: front) }
+                if [.claudeDesktop, .codex, .chatgpt].contains(s.host) { Self.focusComposer(bundleId: front) }
                 // In a terminal, check the tab in front is the session's own before typing:
                 // there may be other windows and tabs.
                 if s.host == .terminal || s.host == .iterm, let want = s.tty {
@@ -94,13 +94,13 @@ final class SessionSender {
                 }
                 // Claude Code in a terminal takes a Return right after pasted text as part of
                 // the paste, so it waits longer there before pressing Return.
-                let returnDelay: TimeInterval = s.host == .claudeDesktop || s.host == .codex ? 0.3 : 1.0
+                let returnDelay: TimeInterval = [.claudeDesktop, .codex, .chatgpt].contains(s.host) ? 0.3 : 1.0
                 func finish(_ ok: Bool) {
                     if ok {
                         completion(.delivered)
                     } else {
                         Self.putOnClipboard(reply)
-                        completion(.notConfirmed("Pasted, but \(s.host == .codex ? "Codex" : "Claude") didn't confirm it. If it's not in the session, paste it there: it's on the clipboard."))
+                        completion(.notConfirmed("Pasted, but \(s.host.assistantName) didn't confirm it. If it's not in the session, paste it there: it's on the clipboard."))
                     }
                     // Back to where you were, unless that was the session's own app.
                     if let p = previous, let id = p.bundleIdentifier, !s.host.bundleIds.contains(id),
@@ -110,7 +110,7 @@ final class SessionSender {
                 }
                 self.expectPrompt(reply, sessionId: s.id)
                 // After clicking the desktop app's message box, give it a moment to take focus.
-                let pasteDelay: TimeInterval = s.host == .claudeDesktop || s.host == .codex ? 0.2 : 0
+                let pasteDelay: TimeInterval = [.claudeDesktop, .codex, .chatgpt].contains(s.host) ? 0.2 : 0
                 DispatchQueue.main.asyncAfter(deadline: .now() + pasteDelay) {
                 self.paste(reply, into: s.host.bundleIds, returnDelay: returnDelay) { pressedReturn in
                     guard pressedReturn else {
@@ -220,7 +220,7 @@ final class SessionSender {
             visited += 1
             if string(el, kAXRoleAttribute) == kAXTextAreaRole as String {
                 lastTextArea = el
-                if ["Prompt", "Do anything"].contains(string(el, kAXDescriptionAttribute) ?? "") { promptBox = el }
+                if ["Prompt", "Do anything", "Work with Codex", "Work with ChatGPT"].contains(string(el, kAXDescriptionAttribute) ?? "") { promptBox = el }
             }
             var kids: CFTypeRef?
             if AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &kids) == .success,

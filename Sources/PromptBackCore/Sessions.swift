@@ -46,6 +46,8 @@ public enum SessionHost: String, Codable {
     case claudeDesktop, vscode, terminal, iterm, otherTerminal, unknown
     /// Codex in the ChatGPT app, read from its session logs rather than hooks.
     case codex
+    /// A regular chat in the ChatGPT app, read from the same session logs as Codex.
+    case chatgpt
 
     /// `entrypoint` is CLAUDE_CODE_ENTRYPOINT and `termProgram` is TERM_PROGRAM, both
     /// read by the hook script from its environment.
@@ -73,6 +75,16 @@ public enum SessionHost: String, Codable {
         case .otherTerminal: return "Terminal"
         case .unknown: return "Claude Code"
         case .codex: return "Codex"
+        case .chatgpt: return "ChatGPT"
+        }
+    }
+
+    /// Who writes the replies in this kind of session.
+    public var assistantName: String {
+        switch self {
+        case .codex: return "Codex"
+        case .chatgpt: return "ChatGPT"
+        default: return "Claude"
         }
     }
 
@@ -85,7 +97,7 @@ public enum SessionHost: String, Codable {
         case .iterm: return ["com.googlecode.iterm2"]
         case .otherTerminal: return ["com.mitchellh.ghostty", "dev.warp.Warp-Stable"]
         case .unknown: return []
-        case .codex: return ["com.openai.codex"] // the ChatGPT app
+        case .codex, .chatgpt: return ["com.openai.codex"] // the ChatGPT app
         }
     }
 }

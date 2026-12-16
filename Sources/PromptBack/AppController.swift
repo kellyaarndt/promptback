@@ -62,11 +62,11 @@ final class AppController: ObservableObject {
         }
     }
 
-    /// A prompt or finished reply in a Codex thread, handled like Claude Code's hooks.
+    /// A prompt or finished reply in a Codex thread or ChatGPT chat, handled like Claude Code's hooks.
     private func codexUpdate(_ u: CodexWatcher.Update) {
         let id = "codex-" + u.meta.threadId
         let env = HookEnvelope(entrypoint: nil, hostSessionId: u.meta.isDesktop ? u.meta.threadId : nil,
-                               termProgram: nil, tty: nil, host: .codex)
+                               termProgram: nil, tty: nil, host: u.meta.isChatGPT ? .chatgpt : .codex)
         switch u.event {
         case .prompt(let text, _):
             store.handle(HookPayload(sessionId: id, hookEventName: "UserPromptSubmit", cwd: u.meta.cwd,
@@ -174,7 +174,7 @@ final class AppController: ObservableObject {
     func requestSummary(_ s: TrackedSession, retry: Bool = false) {
         guard let key = s.replyKey, let reply = s.lastReply else { return }
         let prompt = store.history[s.id]?.last(where: { $0.key == key })?.prompt ?? ""
-        let assistant = s.host == .codex ? "Codex" : "Claude"
+        let assistant = s.host.assistantName
         if retry { SummaryStore.shared.retry(key: key, title: s.title, prompt: prompt, reply: reply, assistant: assistant) }
         else { SummaryStore.shared.request(key: key, title: s.title, prompt: prompt, reply: reply, assistant: assistant) }
     }

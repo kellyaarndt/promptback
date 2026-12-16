@@ -15,6 +15,10 @@ public struct TranscriptReplies {
         public let prompt: String
         public let text: String
         public let date: Date?
+
+        public init(prompt: String, text: String, date: Date?) {
+            self.prompt = prompt; self.text = text; self.date = date
+        }
     }
 
     private var turns: [(prompt: String, reply: (text: String, date: Date?)?)] = []

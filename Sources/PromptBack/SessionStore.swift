@@ -191,7 +191,7 @@ final class SessionStore: ObservableObject {
     static func replies(of s: TrackedSession) -> [(key: String, text: String, date: Date?, prompt: String)] {
         var list: [(key: String, text: String, date: Date?, prompt: String)] = []
         if let tp = s.transcriptPath {
-            list = transcriptReplies(tp, codex: s.host == .codex).map { (SessionRules.replyKey($0.text), $0.text, $0.date, $0.prompt) }
+            list = transcriptReplies(tp, codex: s.host == .codex || s.host == .chatgpt).map { (SessionRules.replyKey($0.text), $0.text, $0.date, $0.prompt) }
         }
         if let last = s.lastReply, let key = s.replyKey {
             if let i = list.lastIndex(where: { $0.key == key }) { list = Array(list.prefix(through: i)) }

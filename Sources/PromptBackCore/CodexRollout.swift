@@ -16,6 +16,8 @@ public struct CodexRollout: ReplyLog {
         public let isDesktop: Bool
         /// A background helper thread (a reviewer or sub-agent), not one you work in.
         public let isHelper: Bool
+        /// A regular ChatGPT chat in the app, rather than a Codex thread. The app logs both.
+        public let isChatGPT: Bool
     }
 
     public enum Event: Equatable {
@@ -75,7 +77,8 @@ public struct CodexRollout: ReplyLog {
             let helper = payload["source"] is [String: Any]
                 || ["guardian_review", "subagent"].contains(payload["thread_source"] as? String ?? "")
             meta = Meta(threadId: id, cwd: payload["cwd"] as? String,
-                        isDesktop: originator.contains("desktop"), isHelper: helper)
+                        isDesktop: originator.contains("desktop"), isHelper: helper,
+                        isChatGPT: originator.contains("work"))
         case ("event_msg", "task_started"):
             prompts = []; finals = []; lastText = nil
         case ("event_msg", "turn_aborted"):

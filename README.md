@@ -6,7 +6,7 @@ When a Claude Code session you follow finishes, PromptBack chimes and queues the
 
 It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac, so it's free, works offline, and your text never leaves your Mac.
 
-> Status: early MVP (v0.1). Claude Code sources work today: the Claude desktop app's Code tab, VS Code and Terminal. Codex threads in the ChatGPT app work too, read from Codex's own session logs. claude.ai in Chrome, ChatGPT chats and Gemini are specced in [ARCHITECTURE.md](ARCHITECTURE.md) but not built yet.
+> Status: early MVP (v0.1). Claude Code sources work today: the Claude desktop app's Code tab, VS Code and Terminal. Codex threads and chats in the ChatGPT Mac app work too, read from the session logs the app keeps. claude.ai in Chrome, chatgpt.com and Gemini are specced in [ARCHITECTURE.md](ARCHITECTURE.md) but not built yet.
 
 ## What it does
 
@@ -36,7 +36,7 @@ It speaks with Kokoro, a natural-sounding open voice model that runs on your Mac
 | PromptBack's volume | The speaker in the player, or Voice > Volume: 0 to 200% next to your music and other sounds. Above 100% the voice itself is made louder |
 | Jump to a sentence | Click it in the panel; playback continues from there |
 | Fold or unfold windows | ⌃⌥F (change it on the Shortcuts page). Folds the open player, and closes the hub, leaving the one bar; from the bar, opens the player |
-| Reply to a session | The reply arrow on a session's row or on the bar, or a shortcut you set for "Reply to the session". A box drops down inside the player (under the bar, or under the open player's controls) and PromptBack becomes the active app so you can type, paste or dictate with Wispr Flow. Return sends; Shift-Return adds a line. PromptBack opens the session, pastes into Claude's message box, presses Return and puts you back where you were, so Claude gets it as your own message. It confirms delivery through the session's hook, and if it can't, your reply is left on the clipboard. Works for the Claude app, Codex in the ChatGPT app, Terminal and iTerm; for VS Code it copies the reply and opens the session for you to paste |
+| Reply to a session | The reply arrow on a session's row or on the bar, or a shortcut you set for "Reply to the session". A box drops down inside the player (under the bar, or under the open player's controls) and PromptBack becomes the active app so you can type, paste or dictate with Wispr Flow. Return sends; Shift-Return adds a line. PromptBack opens the session, pastes into Claude's message box, presses Return and puts you back where you were, so Claude gets it as your own message. It confirms delivery through the session's hook, and if it can't, your reply is left on the clipboard. Works for the Claude app, Codex threads and chats in the ChatGPT app, Terminal and iTerm; for VS Code it copies the reply and opens the session for you to paste |
 | Fix how a word sounds | The speech-bubble button in the player or on its bar, or a shortcut you set for "Fix how a word sounds". The same drop-down box opens: type "ElevenLabs as 11 Labs" and press Return. It's added to Voice > Pronunciation and the current sentence replays with it |
 | Transcript or sessions longer | Make the player taller and the sessions list gets the extra room; the transcript keeps its height. Drag the handle under the controls down for a longer transcript, up for a shorter one. Double-click it to reset |
 | Read ahead | Scroll the panel. It stops following the voice for 8 seconds, or until you click a sentence |
