@@ -15,21 +15,21 @@ public enum ListenCheck {
     public static var phraseCount: Int { asks.count }
 
     /// Why the reply needs you, quoting the line that asks, or nil when nothing does.
-    /// Only the end counts (the last 600 characters), where Claude hands back; a question
+    /// Only the end counts (the last 600 characters), where the assistant hands back; a question
     /// or phrase quoted earlier in a reply doesn't. Code blocks are ignored.
-    public static func reason(_ reply: String) -> String? {
+    public static func reason(_ reply: String, assistant: String = "Claude") -> String? {
         let text = SpeechText.clean(reply)
         let tail = String(text.suffix(600))
         let sentences = SentenceSplitter.split(tail).map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
         if let q = sentences.last(where: { $0.hasSuffix("?") }) {
-            return "Claude asks: \"\(shorten(q))\""
+            return "\(assistant) asks: \"\(shorten(q))\""
         }
         func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
             re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
         }
         for re in asks where matches(re, tail) {
             guard let line = sentences.last(where: { matches(re, $0) }) else { continue }
-            return "Claude needs you: \"\(shorten(line))\""
+            return "\(assistant) needs you: \"\(shorten(line))\""
         }
         return nil
     }

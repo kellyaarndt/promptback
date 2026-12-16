@@ -62,6 +62,7 @@ Why CoreML rather than ONNX Runtime with eSpeak NG (decided 2026-12-13): eSpeak 
 | VS Code (terminal or extension) | `TERM_PROGRAM=vscode` or entrypoint `claude-vscode` | `vscode://file/<cwd>` focuses the window for that folder |
 | Terminal.app | `TERM_PROGRAM=Apple_Terminal` | AppleScript selects the tab whose `tty` matches (asks once for Automation permission) |
 | iTerm, Ghostty, Warp | `TERM_PROGRAM` | Activates the app (no tab selection yet) |
+| Codex in the ChatGPT app | Its session log (`originator` "Codex Desktop") | `codex://threads/<thread id>` |
 
 ## Removing archived and deleted sessions
 
@@ -98,7 +99,9 @@ Right Option was chosen because Wispr Flow uses right Command. A tap counts only
 **ChatGPT and Gemini (specced, not scheduled).**
 - *ChatGPT web (chatgpt.com) and Gemini web (gemini.google.com):* the same extension, with a selectors file per site. Roughly one to two days each, plus upkeep when their markup changes. This is the cheap path.
 - *ChatGPT Mac app:* no hooks. It would need an Accessibility-tree reader like the Claude desktop chat reader below. Fragile; not planned.
-- *Gemini CLI and Codex CLI:* if they offer stop hooks, the existing hook endpoint works with a small adapter. Not checked yet.
+- *Gemini CLI:* if it offers stop hooks, the existing hook endpoint works with a small adapter. Not checked yet.
+
+**Codex (built 2026-12-15).** `CodexWatcher` reads Codex's session logs in `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` every 1.5 seconds (today's and yesterday's folders, plus any file written in the last hour), parsed by `CodexRollout`. A turn runs from `task_started` to `task_complete`; its reply is the `final_answer` text, its prompt the user message minus the context Codex adds. Prompts and replies go through the same path as Claude Code's hook events, so following, queueing, summaries, prompt chapters and the delivery check for replies all work. Read-only: nothing in Codex's settings changes. Background helper threads (reviewers, sub-agents) are skipped, and a new thread's imported history isn't announced. Thread names come from `~/.codex/session_index.jsonl`; `codex://threads/<id>` opens a thread in the ChatGPT app (app 26.1201). The log format isn't documented, so a Codex update can break this.
 
 **Claude desktop app chat (not Code).** No hooks. It needs an Accessibility-tree reader on the Electron window. Start with a one-day feasibility check; it will break when the app's UI changes.
 

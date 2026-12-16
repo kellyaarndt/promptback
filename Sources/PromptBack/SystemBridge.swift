@@ -106,6 +106,13 @@ enum SystemBridge {
             if let tty = s.tty { selectTerminalTab(tty: tty) } else { activate(bundleIds: s.host.bundleIds) }
         case .iterm:
             if let tty = s.tty { selectITermSession(tty: tty) } else { activate(bundleIds: s.host.bundleIds) }
+        case .codex:
+            // The ChatGPT app opens a Codex thread from codex://threads/<id> (checked in app 26.1201, 2026-12-15).
+            if let h = s.hostSessionId, let url = URL(string: "codex://threads/\(h)") {
+                NSWorkspace.shared.open(url)
+            } else {
+                bringForward(bundleId: s.host.bundleIds[0])
+            }
         default:
             activate(bundleIds: s.host.bundleIds)
         }

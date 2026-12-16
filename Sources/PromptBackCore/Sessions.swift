@@ -16,6 +16,15 @@ public struct HookPayload: Decodable {
     public let source: String?             // SessionStart
     public let reason: String?             // SessionEnd
 
+    /// For events PromptBack reads itself, such as Codex's session logs.
+    public init(sessionId: String, hookEventName: String, cwd: String? = nil, transcriptPath: String? = nil,
+                prompt: String? = nil, sessionTitle: String? = nil, lastAssistantMessage: String? = nil) {
+        self.sessionId = sessionId; self.hookEventName = hookEventName; self.cwd = cwd
+        self.transcriptPath = transcriptPath; self.prompt = prompt; self.sessionTitle = sessionTitle
+        self.lastAssistantMessage = lastAssistantMessage
+        stopHookActive = nil; message = nil; notificationType = nil; source = nil; reason = nil
+    }
+
     enum CodingKeys: String, CodingKey {
         case sessionId = "session_id"
         case hookEventName = "hook_event_name"
@@ -35,6 +44,8 @@ public struct HookPayload: Decodable {
 /// Where a session lives, which decides how PromptBack brings it to the front.
 public enum SessionHost: String, Codable {
     case claudeDesktop, vscode, terminal, iterm, otherTerminal, unknown
+    /// Codex in the ChatGPT app, read from its session logs rather than hooks.
+    case codex
 
     /// `entrypoint` is CLAUDE_CODE_ENTRYPOINT and `termProgram` is TERM_PROGRAM, both
     /// read by the hook script from its environment.
@@ -61,6 +72,7 @@ public enum SessionHost: String, Codable {
         case .iterm: return "iTerm"
         case .otherTerminal: return "Terminal"
         case .unknown: return "Claude Code"
+        case .codex: return "Codex"
         }
     }
 
@@ -73,6 +85,7 @@ public enum SessionHost: String, Codable {
         case .iterm: return ["com.googlecode.iterm2"]
         case .otherTerminal: return ["com.mitchellh.ghostty", "dev.warp.Warp-Stable"]
         case .unknown: return []
+        case .codex: return ["com.openai.codex"] // the ChatGPT app
         }
     }
 }

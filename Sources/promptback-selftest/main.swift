@@ -208,5 +208,40 @@ check("command arrow", cmd("SQL -> sequel"), "SQL|sequel")
 check("command needs both", cmd("ElevenLabs"), "nil")
 check("eleven labs reads as words", SpokenNumbers.expand(Pronunciation.apply([Pronunciation(word: "ElevenLabs", sayAs: "11 Labs")], to: "Try ElevenLabs.")), "Try eleven Labs.")
 
+check("listen check names the assistant", ListenCheck.reason("Done. Want me to push it?", assistant: "Codex")?.hasPrefix("Codex asks:") == true)
+
+// Codex session logs
+let codexLog = [
+  ##"{"timestamp":"2026-12-15T10:00:00.000Z","type":"session_meta","payload":{"id":"t-1","cwd":"/tmp/x","originator":"Codex Desktop","source":"vscode"}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:01.000Z","type":"event_msg","payload":{"type":"task_started"}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /tmp/x\n\nrules"}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>cwd</environment_context>"}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:02.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Build the  chart"}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:03.000Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Looking at the data."}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:04.000Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"The chart is done."}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:00:05.000Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":"The chart is done."}}"##,
+  ##"{"timestamp":"2026-12-15T10:01:00.000Z","type":"event_msg","payload":{"type":"task_started"}}"##,
+  ##"{"timestamp":"2026-12-15T10:01:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# Files mentioned by the user:\n\n## a.png: /x/a.png\n\n## My request for Codex:\nMake it blue"}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:01:01.000Z","type":"event_msg","payload":{"type":"turn_aborted"}}"##,
+  ##"{"timestamp":"2026-12-15T10:02:00.000Z","type":"event_msg","payload":{"type":"task_started"}}"##,
+  ##"{"timestamp":"2026-12-15T10:02:00.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"go"}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:02:01.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Imported answer."}]}}"##,
+  ##"{"timestamp":"2026-12-15T10:02:02.000Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":null}}"##,
+].joined(separator: "\n") + "\n"
+var codex = CodexRollout(); codex.collectEvents = true
+let codexUsed = codex.feed(Data((codexLog + ##"{"partial":"##).utf8))
+check("codex reads whole lines only", codexUsed == codexLog.utf8.count)
+check("codex meta", codex.meta?.threadId == "t-1" && codex.meta?.cwd == "/tmp/x" && codex.meta?.isDesktop == true && codex.meta?.isHelper == false)
+check("codex replies skip commentary and use the final answer", codex.replies == ["The chart is done.", "Imported answer."])
+check("codex prompt leaves out added context", codex.finalReplies.first?.prompt ?? "", "Build the chart")
+check("codex aborted turn has no reply", codex.finalReplies.count == 2)
+let codexEvents = codex.takeEvents()
+check("codex events", codexEvents.count == 5 && { if case .prompt("Build the chart", let d?) = codexEvents.first { return d.timeIntervalSince1970 == 1797328802 }; return false }())
+check("codex attached files keep only the request", codexEvents.contains { if case .prompt("Make it blue", _) = $0 { return true }; return false })
+check("codex events drain", codex.takeEvents().isEmpty)
+var helperLog = CodexRollout()
+helperLog.feed(Data((##"{"timestamp":"2026-12-15T10:00:00.000Z","type":"session_meta","payload":{"id":"t-2","originator":"Codex Desktop","source":{"subagent":{"other":"guardian"}},"thread_source":"guardian_review"}}"## + "\n").utf8))
+check("codex helper threads are marked", helperLog.meta?.isHelper == true)
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

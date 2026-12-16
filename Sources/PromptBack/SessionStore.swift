@@ -37,6 +37,8 @@ struct HookEnvelope {
     var hostSessionId: String?
     var termProgram: String?
     var tty: String?
+    /// Set when the host isn't worked out from the hook's environment (Codex).
+    var host: SessionHost? = nil
 }
 
 /// Tracks every Claude Code session the hook reports, persisted between launches.
@@ -88,7 +90,7 @@ final class SessionStore: ObservableObject {
     func handle(_ p: HookPayload, _ env: HookEnvelope) {
         var s = sessions.first { $0.id == p.sessionId } ?? TrackedSession(
             id: p.sessionId,
-            host: SessionHost.from(entrypoint: env.entrypoint, termProgram: env.termProgram),
+            host: env.host ?? SessionHost.from(entrypoint: env.entrypoint, termProgram: env.termProgram),
             hostSessionId: nil, tty: nil, cwd: p.cwd,
             title: SessionRules.title(sessionTitle: p.sessionTitle, prompt: nil, cwd: p.cwd),
             status: .idle, watched: Settings.shared.watchAllNew,
@@ -189,7 +191,7 @@ final class SessionStore: ObservableObject {
     static func replies(of s: TrackedSession) -> [(key: String, text: String, date: Date?, prompt: String)] {
         var list: [(key: String, text: String, date: Date?, prompt: String)] = []
         if let tp = s.transcriptPath {
-            list = transcriptReplies(tp).map { (SessionRules.replyKey($0.text), $0.text, $0.date, $0.prompt) }
+            list = transcriptReplies(tp, codex: s.host == .codex).map { (SessionRules.replyKey($0.text), $0.text, $0.date, $0.prompt) }
         }
         if let last = s.lastReply, let key = s.replyKey {
             if let i = list.lastIndex(where: { $0.key == key }) { list = Array(list.prefix(through: i)) }
@@ -207,16 +209,17 @@ final class SessionStore: ObservableObject {
 
     // Conversation files grow to tens of megabytes, so each is read once and then only
     // from where the last read stopped.
-    private static var transcripts: [String: (reader: TranscriptReplies, offset: UInt64)] = [:]
+    private static var transcripts: [String: (reader: any ReplyLog, offset: UInt64)] = [:]
     private static let transcriptLock = NSLock()
 
-    private static func transcriptReplies(_ path: String) -> [TranscriptReplies.Reply] {
+    private static func transcriptReplies(_ path: String, codex: Bool) -> [TranscriptReplies.Reply] {
         transcriptLock.lock(); defer { transcriptLock.unlock() }
-        var entry = transcripts[path] ?? (TranscriptReplies(), 0)
+        let fresh: () -> any ReplyLog = { codex ? CodexRollout() : TranscriptReplies() }
+        var entry = transcripts[path] ?? (fresh(), 0)
         guard let handle = FileHandle(forReadingAtPath: path) else { return entry.reader.finalReplies }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
-        if size < entry.offset { entry = (TranscriptReplies(), 0) } // the file was rewritten
+        if size < entry.offset { entry = (fresh(), 0) } // the file was rewritten
         if size > entry.offset {
             try? handle.seek(toOffset: entry.offset)
             if let data = try? handle.readToEnd() { entry.offset += UInt64(entry.reader.feed(data)) }

@@ -86,7 +86,7 @@ final class Composer: ObservableObject {
             guard let self = self else { return }
             switch outcome {
             case .delivered:
-                self.status = .done("Sent. Claude has it.")
+                self.status = .done(s.host == .codex ? "Sent. Codex has it." : "Sent. Claude has it.")
                 self.text = ""
                 // The sender already took you back to your app.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {

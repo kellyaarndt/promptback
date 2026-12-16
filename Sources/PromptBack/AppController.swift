@@ -30,6 +30,7 @@ final class AppController: ObservableObject {
     /// Opens the reply box for a session (the selected or playing one when nil).
     var showReply: ((_ sessionId: String?) -> Void)?
     let sender = SessionSender()
+    let codex = CodexWatcher()
     /// The drop-down text box in the player (reply, or fix how a word sounds).
     private(set) lazy var composer = Composer(controller: self)
     var openSettings: (() -> Void)?
@@ -61,6 +62,21 @@ final class AppController: ObservableObject {
         }
     }
 
+    /// A prompt or finished reply in a Codex thread, handled like Claude Code's hooks.
+    private func codexUpdate(_ u: CodexWatcher.Update) {
+        let id = "codex-" + u.meta.threadId
+        let env = HookEnvelope(entrypoint: nil, hostSessionId: u.meta.isDesktop ? u.meta.threadId : nil,
+                               termProgram: nil, tty: nil, host: .codex)
+        switch u.event {
+        case .prompt(let text, _):
+            store.handle(HookPayload(sessionId: id, hookEventName: "UserPromptSubmit", cwd: u.meta.cwd,
+                                     transcriptPath: u.path, prompt: text, sessionTitle: u.title), env)
+        case .reply(let text, _):
+            store.handle(HookPayload(sessionId: id, hookEventName: "Stop", cwd: u.meta.cwd,
+                                     transcriptPath: u.path, sessionTitle: u.title, lastAssistantMessage: text), env)
+        }
+    }
+
     func start() {
         modelWatch = models.$state.receive(on: RunLoop.main).sink { [weak self] state in
             guard let self = self, state == .ready else { return }
@@ -69,6 +85,8 @@ final class AppController: ObservableObject {
             self.player.kokoro.warmUp(voiceId: self.settings.voiceId)
         }
         notifier.setUp()
+        codex.onUpdate = { [weak self] u in self?.codexUpdate(u) }
+        codex.start()
         accessibilityGranted = SystemBridge.ensureAccessibility(prompt: true)
         hotkeys.start()
         mic.start()
@@ -156,8 +174,9 @@ final class AppController: ObservableObject {
     func requestSummary(_ s: TrackedSession, retry: Bool = false) {
         guard let key = s.replyKey, let reply = s.lastReply else { return }
         let prompt = store.history[s.id]?.last(where: { $0.key == key })?.prompt ?? ""
-        if retry { SummaryStore.shared.retry(key: key, title: s.title, prompt: prompt, reply: reply) }
-        else { SummaryStore.shared.request(key: key, title: s.title, prompt: prompt, reply: reply) }
+        let assistant = s.host == .codex ? "Codex" : "Claude"
+        if retry { SummaryStore.shared.retry(key: key, title: s.title, prompt: prompt, reply: reply, assistant: assistant) }
+        else { SummaryStore.shared.request(key: key, title: s.title, prompt: prompt, reply: reply, assistant: assistant) }
     }
 
     // MARK: actions

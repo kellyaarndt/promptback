@@ -38,7 +38,7 @@ final class SummaryStore: ObservableObject {
     private let fileURL = Settings.supportDir.appendingPathComponent("summaries.json")
     private var saved: [String: ReplySummaryResult] = [:]
     private var order: [String] = []        // oldest first, to cap the file
-    private var queue: [(key: String, title: String, prompt: String, reply: String)] = []
+    private var queue: [(key: String, title: String, prompt: String, reply: String, assistant: String)] = []
     private var running = false
 
     private init() {
@@ -69,10 +69,11 @@ final class SummaryStore: ObservableObject {
     func state(for key: String?) -> State? { key.flatMap { states[$0] } }
 
     /// Starts a summary unless one exists or is on its way. `prompt` is what you asked, for context.
-    func request(key: String, title: String, prompt: String, reply: String) {
+    /// `assistant` is who wrote the reply: Claude, or Codex.
+    func request(key: String, title: String, prompt: String, reply: String, assistant: String = "Claude") {
         if case .ready(let s) = states[key] {
             // Summaries saved before the question check get it now.
-            let checked = Self.applyingCheck(s, reply: reply)
+            let checked = Self.applyingCheck(s, reply: reply, assistant: assistant)
             if checked != s { states[key] = .ready(checked); remember(key, checked) }
             return
         }
@@ -83,7 +84,7 @@ final class SummaryStore: ObservableObject {
             return
         }
         states[key] = .working
-        queue.append((key, title, prompt, reply))
+        queue.append((key, title, prompt, reply, assistant))
         runNext()
     }
 
@@ -95,8 +96,8 @@ final class SummaryStore: ObservableObject {
             var attempt: Result<ReplySummaryResult, Error> = .failure(CancellationError())
             // The model fails now and then on input it handles fine a moment later.
             for _ in 0..<2 {
-                attempt = await Self.generate(title: job.title, prompt: job.prompt, reply: job.reply)
-                    .map { Self.applyingCheck($0, reply: job.reply) }
+                attempt = await Self.generate(title: job.title, prompt: job.prompt, reply: job.reply, assistant: job.assistant)
+                    .map { Self.applyingCheck($0, reply: job.reply, assistant: job.assistant) }
                 if case .success = attempt { break }
             }
             let result = attempt
@@ -117,9 +118,9 @@ final class SummaryStore: ObservableObject {
         }
     }
 
-    func retry(key: String, title: String, prompt: String, reply: String) {
+    func retry(key: String, title: String, prompt: String, reply: String, assistant: String = "Claude") {
         states[key] = nil
-        request(key: key, title: title, prompt: prompt, reply: reply)
+        request(key: key, title: title, prompt: prompt, reply: reply, assistant: assistant)
     }
 
     private func remember(_ key: String, _ s: ReplySummaryResult) {
@@ -134,8 +135,8 @@ final class SummaryStore: ObservableObject {
 
     /// The model can call a reply skippable even when it asks you something; a reply that
     /// asks is always worth a listen.
-    static func applyingCheck(_ s: ReplySummaryResult, reply: String) -> ReplySummaryResult {
-        guard !s.worthListening, let why = ListenCheck.reason(reply) else { return s }
+    static func applyingCheck(_ s: ReplySummaryResult, reply: String, assistant: String = "Claude") -> ReplySummaryResult {
+        guard !s.worthListening, let why = ListenCheck.reason(reply, assistant: assistant) else { return s }
         return ReplySummaryResult(points: s.points, worthListening: true, reason: why)
     }
 
@@ -147,20 +148,20 @@ final class SummaryStore: ObservableObject {
         return String(text.prefix(4500)) + "\n[...]\n" + String(text.suffix(1500))
     }
 
-    private static func generate(title: String, prompt: String, reply: String) async -> Result<ReplySummaryResult, Error> {
+    private static func generate(title: String, prompt: String, reply: String, assistant: String) async -> Result<ReplySummaryResult, Error> {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             do {
                 let session = LanguageModelSession(instructions: """
-                    You summarize a reply from Claude, an AI assistant, for the person who asked for \
+                    You summarize a reply from \(assistant), an AI assistant, for the person who asked for \
                     the work, so they can decide whether to listen to the full reply. Be specific: keep \
-                    names, numbers and decisions. Call the reader "you" and the assistant "Claude". \
+                    names, numbers and decisions. Call the reader "you" and the assistant "\(assistant)". \
                     Never invent facts that aren't in the reply. Most replies that only report finished \
                     work aren't worth a full listen.
                     """)
                 var input = "Session: \(title)\n"
                 if !prompt.isEmpty { input += "What you asked: \(prompt)\n" }
-                input += "\nClaude's reply:\n\(trimmed(reply))"
+                input += "\n\(assistant)'s reply:\n\(trimmed(reply))"
                 let r = try await session.respond(to: input, generating: GeneratedSummary.self)
                 return .success(ReplySummaryResult(points: r.content.points, worthListening: r.content.worthListening,
                                                    reason: r.content.reason))
@@ -177,7 +178,7 @@ final class SummaryStore: ObservableObject {
 @available(macOS 26.0, *)
 @Generable
 struct GeneratedSummary {
-    @Guide(description: "3 to 5 short points, each one sentence of at most 20 words, in plain language, covering what Claude did or found and anything left for the reader to decide or do. Refer to the assistant as Claude, never I", .count(3...5))
+    @Guide(description: "3 to 5 short points, each one sentence of at most 20 words, in plain language, covering what the assistant did or found and anything left for the reader to decide or do. Refer to the assistant by the name the instructions give, never I", .count(3...5))
     var points: [String]
     @Guide(description: "true only if the reply asks the reader a question, needs them to choose, approve or do something, or explains something too detailed for the points. false if it reports finished work the points already cover")
     var worthListening: Bool
